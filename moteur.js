@@ -1,7 +1,7 @@
 // Fait le lien avec worker.js ; si le navigateur refuse les workers, le calcul se fait dans la page.
 let w = null, n = 0, repli = null; const attente = new Map();
 const charge = src => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.append(s); });
-const secours = () => repli ||= (async () => { for (const f of ['vendor/opentype.min.js', 'vendor/clipper.js', 'vendor/earcut.min.js', 'geo.js', 'worker.js']) await charge(f); return self.Atelier; })();
+const secours = () => repli ||= (async () => { for (const f of ['vendor/opentype.min.js', 'vendor/clipper.js', 'vendor/earcut.min.js', 'geo.js', 'bambu.js', 'worker.js']) await charge(f); return self.Atelier; })();
 try {
   w = new Worker('worker.js');
   w.onmessage = e => { const { id, r, err } = e.data, a = attente.get(id); attente.delete(id); err ? a?.ko(Error(err)) : a?.ok(r); };

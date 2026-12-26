@@ -74,10 +74,13 @@
 
 <section data-step="fichiers">
 <p id="sum"></p>
-<label for="what" class="g"><h2>Pièces à exporter</h2><select id="what"></select></label>
-<div class="seg" id="layout"><button data-s="print">À plat, prêt à imprimer</button><button data-s="asm">Assemblé</button></div>
-<button class="b main" id="go" disabled>Télécharger le fichier STEP</button><p class="note" id="done" role="status"></p>
-<h2>Dans Bambu Studio</h2><ol><li>Ouvre le fichier. S'il demande de le charger comme un seul objet en plusieurs parties, réponds oui.</li><li>Donne le filament du corps aux volumes « noir » et au couvercle, et le blanc à la façade.</li><li id="layers"></li><li>Garde la façade contre le plateau, sans supports. Mets 3 parois, et 100 % de remplissage pour le couvercle.</li><li id="cuttip" hidden>Prénom coupé : pose les morceaux face contre table, pousse les clés dans leurs logements, puis mets le couvercle. Une goutte de colle rend la jointure définitive.</li></ol>
+<h2>Pour Bambu Studio</h2><p class="note">Un projet prêt pour l'A2L : les pièces sont posées, les deux filaments et les réglages PLA sont choisis.</p>
+<div class="seg" id="finition"><button data-s="fin">Belle finition, 0,12 mm</button><button data-s="rapide">Plus rapide, 0,2 mm</button></div>
+<button class="b main" id="bambu" disabled>Télécharger le projet (.3mf)</button><p class="note" id="bambumsg" role="status"></p>
+<ol><li>Ouvre le fichier avec Bambu Studio 2.9 ou plus récent.</li><li>Vérifie les filaments : le 1 est le corps, le 2 est le blanc de la façade. Si tes bobines ne sont pas du Bambu PLA Basic, change leur type.</li><li>Vérifie le plateau choisi en haut à gauche. Le plateau texturé donne un grain à la façade, un plateau lisse la rend lisse.</li><li>Clique sur la petite flèche à côté de « Trancher le plateau », choisis tous les plateaux, regarde l'aperçu, puis imprime-les un par un.</li><li id="cuttip" hidden>Enseigne coupée : pose les morceaux face contre table, pousse les clés dans leurs logements, puis mets le couvercle. Une goutte de colle rend la jointure définitive.</li></ol>
+<h2>Pour Fusion 360 (.step)</h2><label for="what" class="g">Pièces à exporter<select id="what"></select></label>
+<div class="seg" id="layout"><button data-s="print">À plat</button><button data-s="asm">Assemblé</button></div>
+<button class="b" id="go" disabled>Télécharger le fichier STEP</button><p class="note" id="done" role="status"></p><p class="note" id="layers"></p>
 <h2>Pour l'éclairage</h2><ul><li id="ledtip"></li><li>Le PLA ramollit vers 55 °C : garde la limite de 500 mA réglée dans l'étape Code LED, laisse les aérations libres et surveille les 2 premières heures.</li></ul>
 </section>
 <section data-step="code">

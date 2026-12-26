@@ -646,6 +646,42 @@ const Enseigne = (() => {
     return D;
   }
 
+  // Maillage fermé pour l'impression : sommets partagés, arcs fins, aucune fente entre deux faces
+  function solide(B, tri) {
+    const v = [], ids = new Map(), t = [], fins = new Map();
+    const som = (p, z) => { const k = `${Math.round(p[0] * 1e4)},${Math.round(p[1] * 1e4)},${Math.round(z * 1e4)}`; let i = ids.get(k); if (i === undefined) { i = v.length; v.push([p[0], p[1], z]); ids.set(k, i); } return i; };
+    const fin = s => { let p = fins.get(s.id); if (!p) { p = [...sample(s, s.c ? Math.min(.12, 2 * Math.acos(1 - Math.min(.5, .01 / s.r))) : 1), s.b]; fins.set(s.id, p); } return p; };
+    const pose = (a, b, c) => { if (a !== b && b !== c && c !== a) t.push([a, b, c]); };
+    const tour = l => l.c.flatMap(d => { const p = fin(d.e); return d.fwd ? p.slice(0, -1) : [...p].reverse().slice(0, -1); });
+    for (const { faces } of B.bodies) for (const f of faces) {
+      if (!f.side) { const o = tour(f.outer), h = f.holes.map(tour), all = [...o, ...h.flat()]; for (const [i, j, k] of tri(o, h)) { const [a, b, c] = [all[i], all[j], all[k]], s = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), q = [a, b, c].map(p => som(p, f.z)); (s > 0) === !!f.up ? pose(q[0], q[1], q[2]) : pose(q[0], q[2], q[1]); } }
+      else { const q = fin(f.e); for (let i = 0; i + 1 < q.length; i++) { const a = som(q[i], f.z0), b = som(q[i + 1], f.z0), c = som(q[i + 1], f.z1), d = som(q[i], f.z1); if (f.out) { pose(a, b, c); pose(a, c, d); } else { pose(a, c, b); pose(a, d, c); } } }
+    }
+    // une arête longue face à plusieurs arêtes courtes : on recoupe le triangle sur les sommets du voisin
+    let reste = 0;
+    for (let tour = 0; tour < 6; tour++) {
+      const cle = (a, b) => a * 4194304 + b, n = new Map(); for (const [a, b, c] of t) for (const [i, j] of [[a, b], [b, c], [c, a]]) n.set(cle(i, j), (n.get(cle(i, j)) || 0) + 1);
+      const libre = (i, j) => (n.get(cle(i, j)) || 0) > (n.get(cle(j, i)) || 0), bord = new Set(); t.forEach(([a, b, c]) => { for (const [i, j] of [[a, b], [b, c], [c, a]]) if (libre(i, j)) { bord.add(i); bord.add(j); } }); reste = bord.size; if (!reste) break;
+      const vert = new Map(), plan = new Map(), met = (m, k, i) => { if (!m.has(k)) m.set(k, []); m.get(k).push(i); }; for (const i of bord) { met(vert, `${v[i][0].toFixed(3)},${v[i][1].toFixed(3)}`, i); met(plan, v[i][2].toFixed(3), i); }
+      for (let x = t.length - 1; x >= 0; x--) for (let r = 0; r < 3; r++) {
+        const a = t[x][r], b = t[x][(r + 1) % 3], c = t[x][(r + 2) % 3]; if (!libre(a, b)) continue; const A = v[a], Q = v[b], d = [Q[0] - A[0], Q[1] - A[1], Q[2] - A[2]], l2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+        const pres = (Math.abs(d[2]) < 1e-4 ? plan.get(A[2].toFixed(3)) : Math.hypot(d[0], d[1]) < 1e-3 ? vert.get(`${A[0].toFixed(3)},${A[1].toFixed(3)}`) : null) || [], sur = [];
+        for (const i of pres) { if (i === a || i === b) continue; const p = v[i], e = [p[0] - A[0], p[1] - A[1], p[2] - A[2]], k = (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / l2; if (k > 1e-6 && k < 1 - 1e-6 && Math.hypot(e[0] - k * d[0], e[1] - k * d[1], e[2] - k * d[2]) < 6e-4) sur.push([k, i]); }
+        if (!sur.length) continue; if (sur.some(q => q[1] === c)) { t.splice(x, 1); break; } const ch = [a, ...sur.sort((p, q) => p[0] - q[0]).map(p => p[1]), b]; t[x] = [ch[0], ch[1], c]; for (let i = 1; i + 1 < ch.length; i++) t.push([ch[i], ch[i + 1], c]); break;
+      }
+    }
+    return { v, t, ferme: !reste };
+  }
+  // Pièces à plat, façade contre le plateau ; le bas de l'enseigne est tourné vers l'arrière pour y cacher la couture
+  function pieces(d, tri) {
+    const rd = v => Math.round(v * 1e4) / 1e4;
+    return d.parts.map(p => {
+      const flip = p.kind !== 'black' && p.kind !== 'white', z0 = p.layers[0].z0, z1 = p.layers[p.layers.length - 1].z1;
+      const layers = flip ? [...p.layers].reverse().map(l => ({ ...l, z0: rd(z1 - l.z1), z1: rd(z1 - l.z0) })) : p.layers, B = build({ curves: p.curves.map(c => ({ ...c, L: xform(c.L, 1, flip ? 1 : -1) })), layers }), m = solide(B, tri);
+      return { kind: p.kind, i: p.i, nom: p.name, ok: B.ok && m.ferme, v: m.v, t: m.t };
+    });
+  }
+
   // Fichier final : l'objet réel (x en miroir car la face avant est posée sur le plateau)
   function exportStep(d, name, pick, layout, dark, light) {
     const put = [], rd = v => Math.round(v * 1e4) / 1e4; let y = 0, tag = null;
@@ -658,6 +694,6 @@ const Enseigne = (() => {
     }
     return { ok: put.every(q => q.B.ok), text: step(name, put) };
   }
-  return { design, mesh, exportStep, SYMBOLS: Object.keys(SYMBOLS), symbol: k => SYMBOLS[k](), LUMIERES: Object.keys(LUMIERES), FORMES: Object.keys(FORMES).filter(k => k !== 'bulle0') };
+  return { design, mesh, exportStep, pieces, SYMBOLS: Object.keys(SYMBOLS), symbol: k => SYMBOLS[k](), LUMIERES: Object.keys(LUMIERES), FORMES: Object.keys(FORMES).filter(k => k !== 'bulle0') };
 })();
 if (typeof module !== 'undefined') module.exports = Enseigne;

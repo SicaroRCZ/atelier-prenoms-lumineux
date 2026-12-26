@@ -90,7 +90,7 @@ function build() {
   $('qty').oninput = e => { s.qty = Math.min(999, Math.max(1, Math.round(nb(e.target.value)))); save(); money(); note(); }; $('qty').onblur = () => $('qty').value = s.qty;
   $('etsy').onclick = () => { Object.assign(P, ETSY); tarifs(); }; $('direct').onclick = () => { P.frais = P.fixe = 0; tarifs(); };
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('quote').textContent); toast('Devis copié.'); } catch { getSelection().selectAllChildren($('quote')); toast('Le texte est sélectionné, copie-le.'); } };
-  $('go').onclick = exporter; lumiere();
+  $('go').onclick = exporter; $('bambu').onclick = projetBambu; clic('finition', v => { s.fin3mf = v === 'fin'; labels(); save(); }); lumiere();
   // mes créations
   $('keep').onclick = garde; $('open').onclick = () => { liste(); $('lib').showModal(); }; $('close').onclick = () => $('lib').close(); $('lib').onclick = e => { if (e.target === $('lib')) $('lib').close(); };
   $('list').onclick = e => { const b = e.target.closest('button'); if (b) action(b); };
@@ -122,6 +122,7 @@ function labels() {
   const m = logo ? '' : MODELS.find(([, o]) => LOOK.every(k => s[k] === (k in o ? o[k] : DEF[k])))?.[0]; press($('models'), b => b.dataset.s === m);
   const t = st.prenom.name.trim() || 'Prénom'; $$('#fonts b').forEach(b => b.textContent = t); press($('fonts'), b => b.dataset.f === st.prenom.font);
   document.querySelector('[data-k=spacing]').hidden = logo; document.querySelector('[data-k=glow]').hidden = !['contour', 'double', 'negatif'].includes(s.style);
+  press($('finition'), b => (b.dataset.s === 'fin') === (s.fin3mf !== false));
   $('decorbox').hidden = s.shape === 'silhouette' || s.style === 'negatif'; $('symPos').hidden = !s.symbol; $('i-base').closest('label').hidden = s.shape !== 'silhouette';
   $('glowc').hidden = s.light === 'rgb'; $('g2').hidden = s.light !== 'grad';
 }
@@ -136,7 +137,7 @@ function dis(t, bad) { $('msg').textContent = t; $('msg').hidden = !t; $('msg').
 
 // --- calcul : une seule demande à la fois, toujours la plus récente ---
 let raf = 0, occupe = null, encore = false, tour = 0;
-function update() { save(); labels(); note(); tour++; $('go').disabled = true; clearTimeout(raf); raf = setTimeout(compute, 140); }
+function update() { save(); labels(); note(); tour++; $('go').disabled = $('bambu').disabled = true; clearTimeout(raf); raf = setTimeout(compute, 140); }
 async function compute() {
   if (occupe) { encore = true; return occupe; }
   return occupe = (async () => { do { encore = false; const n = tour; const r = await dessine(); if (n === tour || !encore) r(n === tour); } while (encore); occupe = null; })();
@@ -152,7 +153,7 @@ async function dessine() {
     else if (!d.ok) m = 'Cette combinaison ne se découpe pas bien. Change un peu la hauteur ou l\'espacement.';
     if (m) d = null; else if (d.pieces > 1) m = 'Le corps est en plusieurs morceaux. Augmente le bord noir ou active le dessous plat.'; else if (logo && d.lost > .03) m = 'Des détails trop fins ont été retirés. Agrandis le logo ou épaissis le trait.'; else if (!d.cable) m = 'Pas la place pour le trou du câble. Réduis-le ou agrandis la pièce.'; else bad = false;
   } catch (e) { console.error(e); d = null; m = e.message === 'police' ? 'Cette police ne s\'est pas chargée. Vérifie ta connexion.' : 'Cette combinaison ne passe pas. Change un réglage ou la police.'; }
-  clearTimeout(lent); return dernier => { D = d; dis(m, bad); resultat(); $('go').disabled = !d || !dernier; };
+  clearTimeout(lent); return dernier => { D = d; dis(m, bad); resultat(); $('go').disabled = !d || !dernier; $('bambu').disabled = $('go').disabled || s.bed !== 330 || d.height > 312; if (dernier) $('bambumsg').textContent = d && s.bed === 330 && d.height > 312 ? 'Trop haut pour le plateau de l\'A2L. Réduis la hauteur à l\'étape Taille.' : s.bed !== 330 ? 'Ce projet est préparé pour l\'A2L. Choisis-la à l\'étape Taille, ou utilise le fichier STEP.' : ''; };
 }
 const plateau = () => s.bed === 330 ? '330 × 320 mm' : `${s.bed} × ${s.bed} mm`;
 const shrinkTo = () => D ? Math.max(25, Math.floor(s.height * (s.bed - 8 - 2 * s.margin) / (D.width - 2 * s.margin))) : s.height;
@@ -164,7 +165,7 @@ function resultat() {
   if (n > 1) { const h = shrinkTo(); $('cutmsg').textContent = (D.litCut < .5 ? 'La coupe passe dans le noir, elle se verra très peu.' : `La coupe traverse ${Math.round(D.litCut)} mm de zone lumineuse, une fine ligne peut se voir. ${mode === 'logo' ? 'Un logo moins haut peut l\'éviter.' : 'Une police non reliée ou plus d\'espacement peut l\'éviter.'}`) + (D.keys ? ` ${D.keys} clés cachées serrent les morceaux.` : ' Pas la place pour des clés : colle les morceaux.'); $('shrink').textContent = `Garder un seul morceau (${h} mm de haut)`; $('shrink').hidden = h >= s.height; }
   const opts = [['all', 'Tout'], ['body', 'Corps et façade'], ['lid', 'Couvercle'], ...(n > 1 ? [...Array.from({ length: n }, (_, i) => ['b' + i, `Corps, morceau ${i + 1}`]), ...Array.from({ length: n }, (_, i) => ['l' + i, `Couvercle, morceau ${i + 1}`]), ...(D.keys ? [['key', 'Clés d\'assemblage']] : [])] : [])];
   if (D && !opts.some(o => o[0] === s.what)) s.what = 'all'; $('what').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join(''); $('what').value = s.what;
-  $('layers').textContent = `Les deux couleurs se mélangent seulement sur les ${fr(s.black + .8)} premiers millimètres. Garde des couches de 0,2 mm à cet endroit, puis passe à 0,12 mm pour de beaux côtés.`;
+  $('layers').textContent = `Si tu ouvres ce STEP dans Bambu Studio : les deux couleurs se mélangent seulement sur les ${fr(s.black + .8)} premiers millimètres. Garde des couches de 0,2 mm à cet endroit, puis passe à 0,12 mm pour de beaux côtés.`;
   V?.set(D); money(); led();
 }
 
@@ -227,6 +228,15 @@ async function exporter() {
   const dit = x => $('done').textContent = x, w = s.what, hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255); $('go').disabled = true; dit('Préparation du fichier…');
   try { const q = await demande({ type: 'export', quoi: w, nom: s.name.trim() || 'Logo', layout: s.layout, corps: hex(s.bodyc) }); if (!q.ok) dit('Ce réglage donne une forme que les logiciels pourraient refuser. Change un peu la hauteur, puis réessaie.'); else await enregistre(`${fichier()}_${{ all: 'complet', body: 'corps', lid: 'couvercle', key: 'cles' }[w] || (w[0] === 'b' ? 'corps_' : 'couvercle_') + (+w[1] + 1)}.step`, q.text, dit); }
   catch (e) { console.error(e); dit('L\'export n\'a pas abouti. Change un réglage puis réessaie.'); } $('go').disabled = !D;
+}
+
+async function projetBambu() {
+  const dit = x => $('bambumsg').textContent = x; $('bambu').disabled = true; dit('Préparation du projet…');
+  try {
+    const q = await demande({ type: 'bambu', nom: mode === 'logo' ? 'Logo' : s.name.trim(), corps: s.bodyc, fin: s.fin3mf !== false });
+    if (!q.ok) dit('Ce réglage donne une forme difficile à imprimer. Change un peu la hauteur, puis réessaie.');
+    else await enregistre(`${fichier()}_bambu.3mf`, q.data, m => dit(/est enregistré/.test(m) ? `${m} Il contient ${q.plateaux} plateaux : ${D?.n > 1 ? 'les corps' : 'le corps'} d'abord, puis ${D?.n > 1 ? 'les couvercles' : 'le couvercle'}.${q.tour ? '' : ' La pièce prend tout le plateau : il n\'y a pas de tour de purge, vérifie bien le blanc.'}` : m));
+  } catch (e) { console.error(e); dit(e.message === 'profils' ? 'Les réglages de l\'A2L ne se sont pas chargés. Vérifie ta connexion, puis réessaie.' : 'L\'export n\'a pas abouti. Change un réglage puis réessaie.'); } $('bambu').disabled = !D || s.bed !== 330;
 }
 
 // --- code de la lumière ---
