@@ -11,11 +11,35 @@ export const CATS = {
 };
 export const FONTS = Object.values(CATS).flat();
 export const catOf = k => Object.keys(CATS).find(c => CATS[c].some(f => f[0] === k));
-// [clé, nom pour un prénom, nom pour un logo (vide : réservé aux prénoms)]
-export const STYLES = [['plein', 'Lettres', 'Tel quel'], ['contour', 'Contour', 'Contour'], ['double', 'Lettres et contour', 'Logo et contour'], ['neon', 'Tube néon', 'Tube néon'], ['negatif', 'Fond lumineux', 'Fond lumineux'], ['ombre', 'Ombre 3D', 'Ombre 3D'], ['echo', 'Triple contour', 'Triple contour'], ['rayures', 'Rayures rétro', 'Rayures rétro'], ['points', 'Ampoules', 'Ampoules'], ['mosaique', 'Mosaïque', 'Mosaïque'], ['hachures', 'Hachures', 'Hachures'], ['tranche', 'Tranché', ''], ['fissure', 'Fissure', ''], ['coulures', 'Coulures', '']];
-export const SHAPES = [['silhouette', 'Découpé'], ['plaque', 'Plaque'], ['pilule', 'Pilule'], ['ovale', 'Ovale'], ['nuage', 'Nuage'], ['ruban', 'Ruban'], ['hexagone', 'Hexagone']];
-export const SYMBOLS = [['', 'Aucun'], ['coeur', 'Cœur'], ['etoile', 'Étoile'], ['lune', 'Lune'], ['eclair', 'Éclair'], ['couronne', 'Couronne'], ['patte', 'Patte'], ['fleur', 'Fleur'], ['note', 'Musique'], ['flamme', 'Flamme'], ['montagne', 'Montagne'], ['sapin', 'Sapin'], ['diamant', 'Diamant'], ['manette', 'Manette'], ['infini', 'Infini'], ['drone', 'Drone']];
-export const DECORS = [['', 'Aucun'], ['etoile', 'Étoiles'], ['coeur', 'Cœurs'], ['points', 'Points'], ['fleur', 'Fleurs'], ['lune', 'Lunes'], ['eclair', 'Éclairs']];
+// Ce qui s'allume, par famille
+export const STYLES = {
+  'Essentiels': [['plein', 'Lettres'], ['contour', 'Contour'], ['double', 'Lettres et contour'], ['neon', 'Tube néon'], ['negatif', 'Fond lumineux'], ['echo', 'Triple contour'], ['filet', 'Filet intérieur'], ['moitie', 'Moitié-moitié'], ['pochoir', 'Pochoir']],
+  'Effets': [['ombre', 'Ombre 3D'], ['points', 'Ampoules'], ['guirlande', 'Guirlande'], ['rayons', 'Rayonnant'], ['soleil', 'Soleil levant'], ['cible', 'Ondes'], ['glitch', 'Glitch'], ['pixel', 'Pixels'], ['tranche', 'Tranché']],
+  'Motifs': [['rayures', 'Rayures rétro'], ['hachures', 'Hachures'], ['vagues', 'Vagues'], ['zigzag', 'Zigzag'], ['losanges', 'Losanges'], ['damier', 'Damier'], ['briques', 'Briques'], ['mosaique', 'Mosaïque'], ['ecailles', 'Écailles'], ['zebre', 'Zèbre'], ['bulles', 'Bulles'], ['coeurs', 'Petits cœurs'], ['etoiles', 'Petites étoiles']],
+  'Ambiances': [['neige', 'Neige'], ['flammes', 'Flammes'], ['coulures', 'Coulures'], ['toile', 'Toile d\'araignée'], ['brise', 'Verre brisé'], ['fissure', 'Fissure']]
+};
+// noms différents ou styles absents quand on part d'un logo
+export const STYLES_LOGO = { plein: 'Tel quel', double: 'Logo et contour', tranche: '', fissure: '', coulures: '' };
+// Formes du corps, par famille
+export const SHAPES = {
+  'Simples': [['silhouette', 'Découpé'], ['plaque', 'Plaque'], ['pilule', 'Pilule'], ['ovale', 'Ovale'], ['hexagone', 'Hexagone'], ['octogone', 'Octogone'], ['penche', 'Penchée'], ['arche', 'Arche'], ['vague', 'Vague']],
+  'Enseignes': [['ruban', 'Ruban'], ['ticket', 'Ticket'], ['etiquette', 'Étiquette'], ['ecusson', 'Écusson'], ['drapeau', 'Drapeau'], ['bulle', 'Bulle BD'], ['eclat', 'Éclat'], ['festons', 'Festons']],
+  'Animaux': [['chat', 'Chat'], ['ours', 'Ours'], ['lapin', 'Lapin'], ['poisson', 'Poisson'], ['os', 'Os'], ['ailes', 'Ailes']],
+  'Univers': [['nuage', 'Nuage'], ['coeur', 'Cœur'], ['couronne', 'Couronne'], ['chateau', 'Château'], ['maison', 'Maison'], ['montagne', 'Montagne'], ['voiture', 'Voiture'], ['train', 'Train'], ['fusee', 'Fusée'], ['manette', 'Manette'], ['bonbon', 'Bonbon'], ['cadeau', 'Cadeau'], ['citrouille', 'Citrouille']]
+};
+// Symboles, par famille
+export const SYMBOLS = {
+  'Favoris': [['coeur', 'Cœur'], ['etoile', 'Étoile'], ['lune', 'Lune'], ['eclair', 'Éclair'], ['couronne', 'Couronne'], ['diamant', 'Diamant'], ['infini', 'Infini'], ['smiley', 'Smiley'], ['note', 'Musique'], ['flamme', 'Flamme']],
+  'Nature': [['soleil', 'Soleil'], ['nuage', 'Nuage'], ['goutte', 'Goutte'], ['flocon', 'Flocon'], ['feuille', 'Feuille'], ['fleur', 'Fleur'], ['trefle', 'Trèfle'], ['champignon', 'Champignon'], ['sapin', 'Sapin'], ['montagne', 'Montagne'], ['arcenciel', 'Arc-en-ciel'], ['planete', 'Planète']],
+  'Animaux': [['patte', 'Patte'], ['chat', 'Chat'], ['ours', 'Ours'], ['lapin', 'Lapin'], ['papillon', 'Papillon'], ['poisson', 'Poisson'], ['dauphin', 'Dauphin'], ['abeille', 'Abeille'], ['tortue', 'Tortue'], ['os', 'Os']],
+  'Loisirs': [['manette', 'Manette'], ['foot', 'Foot'], ['basket', 'Basket'], ['haltere', 'Haltère'], ['guitare', 'Guitare'], ['micro', 'Micro'], ['casque', 'Casque'], ['photo', 'Photo'], ['tente', 'Tente'], ['boussole', 'Boussole'], ['livre', 'Livre']],
+  'Véhicules': [['drone', 'Drone'], ['helice', 'Hélice'], ['voiture', 'Voiture'], ['camion', 'Camion'], ['velo', 'Vélo'], ['avion', 'Avion'], ['fusee', 'Fusée'], ['ancre', 'Ancre']],
+  'Fêtes': [['cadeau', 'Cadeau'], ['gateau', 'Cupcake'], ['ballon', 'Ballon'], ['trophee', 'Trophée'], ['noeud', 'Nœud'], ['bague', 'Bague'], ['citrouille', 'Citrouille'], ['fantome', 'Fantôme'], ['crane', 'Crâne']],
+  'Gourmand': [['pizza', 'Pizza'], ['cafe', 'Café'], ['glace', 'Glace'], ['cerise', 'Cerise']],
+  'Objets et signes': [['maison', 'Maison'], ['cle', 'Clé'], ['ampoule', 'Ampoule'], ['engrenage', 'Engrenage'], ['robot', 'Robot'], ['alien', 'Alien'], ['moustache', 'Moustache'], ['wifi', 'Wifi'], ['diese', 'Dièse'], ['fleche', 'Flèche'], ['coche', 'Coche']]
+};
+export const DECORS = [['', 'Aucun'], ['etoile', 'Étoiles'], ['coeur', 'Cœurs'], ['points', 'Points'], ['fleur', 'Fleurs'], ['lune', 'Lunes'], ['eclair', 'Éclairs'], ['goutte', 'Gouttes'], ['nuage', 'Nuages'], ['flocon', 'Flocons'], ['papillon', 'Papillons'], ['patte', 'Pattes'], ['trefle', 'Trèfles'], ['soleil', 'Soleils'], ['note', 'Notes'], ['sapin', 'Sapins'], ['feuille', 'Feuilles'], ['fantome', 'Fantômes'], ['smiley', 'Smileys']];
+export const plat = o => Object.values(o).flat();
 export const ANIMS = [['', 'Fixe'], ['breathe', 'Respiration'], ['flow', 'Défilement'], ['chase', 'Chenillard'], ['twinkle', 'Scintillement']];
 export const GLOW = [['#ffe2a8', 'Blanc chaud'], ['#f4f8ff', 'Blanc froid'], ['#8fdcff', 'Bleu glacier'], ['#3f6bff', 'Bleu'], ['#b07cff', 'Violet'], ['#ff6fae', 'Rose'], ['#ff4a3d', 'Rouge'], ['#ff9a3d', 'Orange'], ['#6dff8f', 'Vert']];
 export const BODY = [['#1b1a1a', 'Noir'], ['#8b8d90', 'Gris'], ['#174a7c', 'Bleu'], ['#8c1f28', 'Rouge'], ['#2f5a3c', 'Vert'], ['#d98ba6', 'Rose'], ['#f2efe9', 'Blanc']];
@@ -47,5 +71,29 @@ export const MODELS = [
   ['Pilote', { font: 'orbitron', style: 'contour', symbol: 'drone', glowc: '#8fdcff', spacing: 8, slant: 10, glow: 4.5 }],
   ['Pixel', { font: 'silkscreen', shape: 'plaque', frame: true, symbol: 'coeur', glowc: '#6dff8f', spacing: 4 }],
   ['Noël', { font: 'mountains-of-christmas', symbol: 'sapin', symPos: 'both', bold: .8, under: true, glowc: '#ff4a3d' }],
-  ['Chic', { font: 'abril-fatface', shape: 'pilule', frame: true }]
+  ['Chic', { font: 'abril-fatface', shape: 'pilule', frame: true }],
+  ['Princesse', { font: 'berkshire-swash', shape: 'chateau', symbol: 'couronne', symPos: 'start', glowc: '#ff6fae' }],
+  ['Roi du monde', { font: 'cinzel-decorative', shape: 'couronne', frame: true, bold: .6 }],
+  ['Chaton', { font: 'dynapuff', shape: 'chat', symbol: 'patte', glowc: '#ff9a3d' }],
+  ['Nounours', { font: 'baloo-2', shape: 'ours', decor: 'coeur', anim: 'breathe' }],
+  ['Lapinou', { font: 'sniglet', shape: 'lapin', symbol: 'fleur', glowc: '#ff6fae' }],
+  ['Gamelle', { font: 'chewy', shape: 'os', symbol: 'patte', glowc: '#8fdcff' }],
+  ['Petit train', { font: 'fredoka', shape: 'train', light: 'rgb', anim: 'flow' }],
+  ['Pilote auto', { font: 'racing-sans-one', shape: 'voiture', style: 'damier', glowc: '#ff4a3d' }],
+  ['Astronaute', { font: 'audiowide', shape: 'fusee', symbol: 'planete', glowc: '#8fdcff' }],
+  ['Manette', { font: 'press-start-2p', shape: 'manette', glowc: '#6dff8f', anim: 'chase' }],
+  ['Glitch', { font: 'russo-one', style: 'glitch', light: 'grad', glowc: '#ff6fae', glow2: '#8fdcff', anim: 'twinkle' }],
+  ['Rétro pixel', { font: 'titan-one', style: 'pixel', symbol: 'fantome', light: 'rgb' }],
+  ['Star de cinéma', { font: 'limelight', style: 'guirlande', symbol: 'etoile', symPos: 'both', anim: 'chase' }],
+  ['Super héros', { font: 'bangers', shape: 'eclat', frame: true, glowc: '#ff9a3d', spacing: 4 }],
+  ['Bulle BD', { font: 'luckiest-guy', shape: 'bulle', frame: true, glowc: '#8fdcff', spacing: 3 }],
+  ['En feu', { font: 'titan-one', style: 'flammes', light: 'grad', glowc: '#ff4a3d', glow2: '#ff9a3d', anim: 'twinkle' }],
+  ['Première neige', { font: 'lilita-one', style: 'neige', symbol: 'flocon', symPos: 'both', glowc: '#8fdcff', spacing: 4 }],
+  ['Cadeau', { font: 'lobster', shape: 'cadeau', decor: 'flocon', glowc: '#ff4a3d' }],
+  ['Citrouille', { font: 'creepster', shape: 'citrouille', bodyc: '#1b1a1a', glowc: '#ff9a3d', spacing: 4, anim: 'twinkle' }],
+  ['Sirène', { font: 'lobster', style: 'ecailles', symbol: 'dauphin', light: 'grad', glowc: '#8fdcff', glow2: '#b07cff', bold: 1 }],
+  ['Safari', { font: 'paytone-one', style: 'zebre', symbol: 'patte', spacing: 3 }],
+  ['Bonbon', { font: 'cherry-bomb-one', shape: 'bonbon', style: 'bulles', glowc: '#ff6fae' }],
+  ['Champion', { font: 'graduate', shape: 'ecusson', frame: true, symbol: 'foot', symPos: 'start' }],
+  ['Coucher de soleil', { font: 'alfa-slab-one', style: 'soleil', light: 'grad', glowc: '#ff9a3d', glow2: '#ff6fae' }]
 ];

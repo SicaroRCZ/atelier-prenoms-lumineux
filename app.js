@@ -1,4 +1,4 @@
-import { CATS, FONTS, catOf, STYLES, SHAPES, SYMBOLS, DECORS, ANIMS, GLOW, BODY, SLIDERS, DEF, LOGO, LOOK, MODELS } from './catalogue.js';
+import { CATS, FONTS, catOf, STYLES, STYLES_LOGO, SHAPES, SYMBOLS, DECORS, plat, ANIMS, GLOW, BODY, SLIDERS, DEF, LOGO, LOOK, MODELS } from './catalogue.js';
 import { TARIFS, ETSY, calcul } from './prix.js';
 import V2D from './vignettes.js';
 import { demande } from './moteur.js';
@@ -27,6 +27,7 @@ function saute(d) { note(true); const h = hist[mode], n = h.i + d; if (n < 0 || 
 const svg = (t, c = '') => `<svg viewBox="${t.v}" aria-hidden="true"${c}>${t.o ? `<path class="o" d="${t.o}"/>` : ''}<path class="l" d="${t.l}"${t.o ? ' fill-rule="evenodd"' : ''}/></svg>`;
 const row = ([k, l, a, b, p, u, h]) => `<div class="r" data-k="${k}"><label for="i-${k}">${l}${h ? `<small>${h}</small>` : ''}</label><output id="o-${k}"></output><input type="range" id="i-${k}" min="${a}" max="${b}" step="${p}"></div>`;
 const ALL = Object.values(SLIDERS).flat();
+const FAMS = { style: STYLES, shape: SHAPES, symbol: SYMBOLS }, fam = {}, vu = {}; // familles de vignettes, famille ouverte, dernier choix affiché
 const COUTS = [
   ['Filament', '#7d675b', ['noir', 'blanc'], [['noir', 'Filament du corps, le kilo', '€'], ['blanc', 'Filament blanc de façade, le kilo', '€'], ['pertes', 'Impressions ratées', '%']], c => `${Math.round(c.gNoir)} g pour le corps, ${Math.round(c.gBlanc)} g de blanc`],
   ['Ruban LED', '#e0a83c', ['led'], [['led', 'Ruban WS2812B, le mètre', '€']], c => `${fr(c.metres)} m, environ ${c.leds} LED`],
@@ -43,8 +44,11 @@ function build() {
   for (const k in SLIDERS) $('r-' + k).innerHTML = SLIDERS[k].map(row).join('');
   for (const r of ALL) $('i-' + r[0]).oninput = e => { s[r[0]] = +e.target.value; $('o-' + r[0]).textContent = fr(s[r[0]]) + ' ' + r[5]; update(); };
   $('models').innerHTML = MODELS.map(([k, o]) => `<button data-s="${k}" style="--lum:${o.light === 'rgb' ? '#c9a8ff' : o.glowc || '#ffdf9f'}">${svg(V2D.model[k])}${k}</button>`).join('');
-  const cartes = (id, l) => $(id).innerHTML = l.map(([k, n]) => `<button data-s="${k}">${V2D[id][k] ? svg(V2D[id][k]) : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>'}<span>${n}</span></button>`).join('');
-  cartes('style', STYLES); cartes('shape', SHAPES); cartes('symbol', SYMBOLS);
+  for (const id in FAMS) {
+    $(id).innerHTML = (id === 'symbol' ? '<button data-s=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Aucun</span></button>' : '') + Object.entries(FAMS[id]).flatMap(([f, l]) => l.map(([k, n]) => `<button data-s="${k}" data-f="${f}">${svg(V2D[id][k])}<span>${n}</span></button>`)).join('');
+    $('f-' + id).innerHTML = [...Object.keys(FAMS[id]), 'Tout'].map(f => `<button data-s="${f}">${f}</button>`).join('');
+    $('f-' + id).onclick = e => { const b = e.target.closest('button'); if (b) { fam[id] = b.dataset.s; familles(); } };
+  }
   for (const [id, l] of [['decor', DECORS], ['anim', ANIMS]]) $(id).innerHTML = l.map(([k, n]) => `<button data-s="${k}">${n}</button>`).join('');
   $('cats').innerHTML = Object.keys(CATS).map(k => `<button data-s="${k}">${k}</button>`).join('');
   const clic = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) f(b.dataset.s); });
@@ -95,7 +99,7 @@ function build() {
 }
 function hasard() {
   const un = a => a[Math.floor(Math.random() * a.length)], si = (p, v, z) => Math.random() < p ? v() : z, cle = l => l.map(x => x[0]).filter(Boolean);
-  const m = { font: un(FONTS)[0], style: si(.35, () => 'plein', un(cle(STYLES))), shape: si(.45, () => 'silhouette', un(cle(SHAPES))), symbol: si(.4, () => un(cle(SYMBOLS)), ''), symPos: un(['end', 'start', 'both']), frame: Math.random() < .3, light: un(['uni', 'uni', 'grad', 'rgb']), glowc: un(GLOW)[0], glow2: un(GLOW)[0], anim: si(.4, () => un(cle(ANIMS)), '') };
+  const m = { font: un(FONTS)[0], style: si(.35, () => 'plein', un(cle(plat(STYLES)))), shape: si(.45, () => 'silhouette', un(cle(plat(SHAPES)))), symbol: si(.4, () => un(cle(plat(SYMBOLS))), ''), symPos: un(['end', 'start', 'both']), frame: Math.random() < .3, light: un(['uni', 'uni', 'grad', 'rgb']), glowc: un(GLOW)[0], glow2: un(GLOW)[0], anim: si(.4, () => un(cle(ANIMS)), '') };
   if (m.style === 'contour') m.spacing = 8; if (m.shape !== 'silhouette' && m.style !== 'negatif') m.decor = si(.4, () => un(cle(DECORS)), '');
   const f = si(.5, () => un(SLIDERS.forme), null); if (f) m[f[0]] = Math.round((f[2] + Math.random() * (f[3] - f[2])) * .6 / f[4]) * f[4]; return m;
 }
@@ -110,7 +114,8 @@ function polices() { const q = $('find').value.trim().toLowerCase(), l = q ? FON
 function tout() { $('name').value = st.prenom.name; for (const r of ALL) { $('i-' + r[0]).value = s[r[0]] ?? 0; $('o-' + r[0]).textContent = fr(s[r[0]] ?? 0) + ' ' + r[5]; } for (const k of ['base', 'vents', 'under', 'frame', 'split']) $('i-' + k).checked = !!s[k]; $('bed').value = s.bed; $('p-hours').value = s.hours ? fr(s.hours) : ''; $('qty').value = s.qty || 1; V?.paint(); update(); }
 function labels() {
   const logo = mode === 'logo'; press($('mode'), b => b.dataset.s === mode); $$('[data-only]').forEach(e => e.hidden = e.dataset.only !== mode);
-  STYLES.forEach(([k, a, b], i) => { const e = $('style').children[i]; e.hidden = logo && !b; e.lastChild.textContent = logo ? b : a; });
+  for (const id in FAMS) if (vu[id] !== s[id]) { vu[id] = s[id]; if (fam[id] !== 'Tout' || !s[id]) fam[id] = Object.keys(FAMS[id]).find(f => FAMS[id][f].some(x => x[0] === s[id])) || fam[id] || Object.keys(FAMS[id])[0]; }
+  familles();
   for (const id of ['style', 'shape', 'symbol', 'symPos', 'decor', 'light', 'anim', 'layout']) press($(id), b => b.dataset.s === s[id]);
   for (const [id, l] of [['glowc', GLOW], ['glow2', GLOW], ['bodyc', BODY]]) { press($(id), b => b.dataset.s === s[id]); $('i-' + id).value = s[id]; $('i-' + id).classList.toggle('own', !l.some(x => x[0] === s[id])); }
   const m = logo ? '' : MODELS.find(([, o]) => LOOK.every(k => s[k] === (k in o ? o[k] : DEF[k])))?.[0]; press($('models'), b => b.dataset.s === m);
@@ -118,6 +123,11 @@ function labels() {
   document.querySelector('[data-k=spacing]').hidden = logo; document.querySelector('[data-k=glow]').hidden = !['contour', 'double', 'negatif'].includes(s.style);
   $('decorbox').hidden = s.shape === 'silhouette' || s.style === 'negatif'; $('symPos').hidden = !s.symbol; $('i-base').closest('label').hidden = s.shape !== 'silhouette';
   $('glowc').hidden = s.light === 'rgb'; $('g2').hidden = s.light !== 'grad';
+}
+function familles() { // montre les vignettes de la famille ouverte
+  const logo = mode === 'logo';
+  for (const id in FAMS) { press($('f-' + id), b => b.dataset.s === fam[id]); for (const e of $(id).children) e.hidden = !!e.dataset.f && (fam[id] !== 'Tout' && e.dataset.f !== fam[id] || id === 'style' && logo && STYLES_LOGO[e.dataset.s] === ''); }
+  for (const [k, n] of plat(STYLES)) if (STYLES_LOGO[k]) $('style').querySelector(`[data-s=${k}] span`).textContent = logo ? STYLES_LOGO[k] : n;
 }
 function marks() { $$('#views [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view)); $('led').setAttribute('aria-pressed', on); }
 function peins() { labels(); save(); V?.paint(); note(); }

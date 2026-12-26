@@ -236,7 +236,7 @@ const Enseigne = (() => {
   // --- STEP AP214 ---
   function step(name, comps) {
     const L = []; let n = 0;
-    const e = s => (L.push(`#${++n}=${s};`), '#' + n), f = v => { const s = (Math.abs(v) < 1e-9 ? 0 : v).toFixed(6).replace(/0+$/, ''); return s; };
+    const e = s => (L.push(`#${++n}=${s};`), '#' + n), f = v => { const s = (Math.abs(v) < 1e-9 ? 0 : v).toFixed(9).replace(/0+$/, ''); return s; };
     const pt = (x, y, z) => e(`CARTESIAN_POINT('',(${f(x)},${f(y)},${f(z)}))`), dir = (x, y, z) => e(`DIRECTION('',(${f(x)},${f(y)},${f(z)}))`);
     const asc = s => s.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/['\\]/g, '');
     const Z = dir(0, 0, 1), X = dir(1, 0, 0), ZN = dir(0, 0, -1);
@@ -254,6 +254,8 @@ const Enseigne = (() => {
       const vert = (p, z) => { const k = `${key(p)},${z}`; if (!V.has(k)) V.set(k, e(`VERTEX_POINT('',${P3(p, z)})`)); return V.get(k); };
       const line = (a, b, za, zb) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = zb - za, l = Math.hypot(dx, dy, dz); return e(`EDGE_CURVE('',${vert(a, za)},${vert(b, zb)},${e(`LINE('',${P3(a, za)},${e(`VECTOR('',${dir(dx / l, dy / l, dz / l)},1.)`)})`)},.T.)`); };
       const memo = (k, mk) => { if (!E.has(k)) E.set(k, mk()); return E.get(k); };
+      // centre recalculé depuis les deux extrémités : l'arc passe exactement par ses sommets, sinon certains logiciels voient un croisement
+      for (const { e: s } of body.faces.filter(q => q.side && q.e.c)) { const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], l2 = dx * dx + dy * dy, mx = (s.a[0] + s.b[0]) / 2, my = (s.a[1] + s.b[1]) / 2; if (l2 < 1e-12 || s.r * s.r < l2 / 4) continue; const h = Math.sqrt((s.r * s.r - l2 / 4) / l2) * ((s.c[0] - mx) * -dy + (s.c[1] - my) * dx < 0 ? -1 : 1), c = [mx - dy * h, my + dx * h]; if (Math.hypot(c[0] - s.c[0], c[1] - s.c[1]) < .02) s.c = c; }
       const ringE = (s, z) => memo(`${s.id}/${z}`, () => s.c ? e(`EDGE_CURVE('',${vert(s.a, z)},${vert(s.b, z)},${e(`CIRCLE('',${axis(s.c, z, s.ccw ? Z : ZN)},${f(s.r)})`)},.T.)`) : line(s.a, s.b, z, z));
       const or = (x, t) => e(`ORIENTED_EDGE('',*,*,${x},${t ? '.T.' : '.F.'})`), el = a => e(`EDGE_LOOP('',(${a.join(',')}))`);
       const wall = (p, k, z0, z1, up) => { const v = levels.get(k).filter(z => z >= z0 && z <= z1), r = []; for (let j = 0; j + 1 < v.length; j++) r.push(memo(`${k}|${v[j]}`, () => line(p, p, v[j], v[j + 1]))); return (up ? r : r.reverse()).map(x => or(x, up)); };
@@ -288,6 +290,151 @@ const Enseigne = (() => {
     const d = new Date(), z = v => String(v).padStart(2, '0'), ts = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
     return `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('Enseigne lumineuse'),'2;1');\nFILE_NAME('${asc(name)}.step','${ts}',(''),(''),'','','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n${L.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
   }
+  // --- Petite trousse de dessin : union, différence et traits, en unités de symbole ---
+  const DEG = Math.PI / 180, bx = (a, b, c, e) => [[a, b], [c, b], [c, e], [a, e]], arcP = (x, y, r, a, b, n = 28) => Array.from({ length: n + 1 }, (_, i) => { const t = (a + (b - a) * i / n) * DEG; return [x + r * Math.cos(t), y + r * Math.sin(t)]; });
+  const ccw = p => area(toC([p])[0]) < 0 ? [...p].reverse() : p;
+  const brut = (op, a, b) => { const t = tape; tape = null; try { const f = ps => toC(ps.map(p => p.map(([x, y]) => [x * 100, y * 100]))), o = bool(op, f(a), b && f(b)).map(p => p.map(q => [q.X / S / 100, q.Y / S / 100])); o.net = true; return o; } finally { tape = t; } };
+  const U = (...ps) => brut('ctUnion', ps.flatMap(g => g.net ? g : g.map(ccw))), M = (a, b) => brut('ctDifference', a, U(b)), I = (a, b) => brut('ctIntersection', a, U(b));
+  const trait = (pts, w) => { const o = []; pts.forEach((p, i) => { o.push(ring(p[0], p[1], w / 2, 24)); const q = pts[i + 1]; if (q) { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, n = [-dy / l * w / 2, dx / l * w / 2]; o.push(ccw([[p[0] - n[0], p[1] - n[1]], [q[0] - n[0], q[1] - n[1]], [q[0] + n[0], q[1] + n[1]], [p[0] + n[0], p[1] + n[1]]])); } }); return o; };
+  const miroir = (p, m) => p.map(([x, y]) => [2 * m - x, y]), tourne = (p, a, x = 0, y = 0) => { const c = Math.cos(a * DEG), z = Math.sin(a * DEG); return p.map(([u, v]) => [x + (u - x) * c - (v - y) * z, y + (u - x) * z + (v - y) * c]); };
+  const PLUS = {
+    // nature
+    soleil: () => U([ring(.5, .5, .25)], Array.from({ length: 10 }, (_, i) => tourne([[.43, .82], [.57, .82], [.5, 1.02]], i * 36, .5, .5))),
+    nuage: () => U([ring(.3, .35, .25), ring(.62, .48, .33), ring(.98, .36, .26), bx(.3, .1, .98, .4)]),
+    goutte: () => U([Array.from({ length: 60 }, (_, i) => { const t = i / 60 * 2 * Math.PI; return [.4 + .46 * Math.sin(t) * Math.sin(t / 2) ** 1.3, .5 + .5 * Math.cos(t)]; })]),
+    flocon: () => U(...Array.from({ length: 6 }, (_, i) => [...trait([[.5, .5], [.5, 1]], .075), ...trait([[.36, .93], [.5, .78], [.64, .93]], .065)].map(p => tourne(p, i * 60, .5, .5)))),
+    feuille: () => { const a = [], b = []; for (let i = 0; i <= 24; i++) { const t = i / 24, r = .33 * Math.sin(Math.PI * t) ** .85 * (1.1 - .35 * t); a.push([.36 + r, t]); b.unshift([.36 - r, t]); } return U(M([[...a, ...b]], [...trait([[.36, .1], [.36, .78]], .05), ...trait([[.36, .3], [.52, .46]], .045), ...trait([[.36, .3], [.2, .46]], .045), ...trait([[.36, .52], [.48, .64]], .045), ...trait([[.36, .52], [.24, .64]], .045)]), trait([[.36, -.12], [.36, .06]], .07)); },
+    trefle: () => { const q = [[.5, .33], [.5, .12], [.5, -.08]]; return U(M([ring(.29, .72, .21), ring(.71, .72, .21), ring(.29, .3, .21), ring(.71, .3, .21), tourne(bx(.2, .3, .8, .72), 0), bx(.29, .2, .71, .82)], [bx(.465, -.1, .535, 1.1), bx(-.1, .475, 1.1, .545), ...trait(q, .17)]), trait(q, .065)); },
+    champignon: () => U(M(I([oval(.5, .48, .5, .5)], [bx(-1, .48, 2, 2)]), [ring(.28, .68, .08), ring(.56, .8, .09), ring(.76, .62, .07)]), [[[.34, .42], [.66, .42], [.7, .06], [.64, 0], [.36, 0], [.3, .06]]]),
+    arcenciel: () => U(...[.5, .35, .2].map(r => M(I([ring(.5, .1, r, 70)], [bx(-1, .1, 2, 2)]), [ring(.5, .1, r - .095, 60)]))),
+    planete: () => { const b = [oval(.62, .5, .66, .19, .32)], c = [oval(.62, .5, .53, .1, .32)], d = [ring(.62, .5, .33, 60)]; return U(M(d, I([oval(.62, .5, .73, .25, .32)], [tourne(bx(-1, -1, 2.2, .5), 18.3, .62, .5)])), M(M(b, c), I([ring(.62, .5, .38, 60)], [tourne(bx(-1, .5, 2.2, 2), 18.3, .62, .5)]))); },
+    // animaux
+    chat: () => M(U([oval(.5, .42, .47, .4), [[.07, .5], [.09, 1], [.43, .78]], [[.93, .5], [.91, 1], [.57, .78]]]), [oval(.31, .47, .065, .095), oval(.69, .47, .065, .095), [[.43, .33], [.57, .33], [.5, .24]]]),
+    ours: () => U(M(U([ring(.5, .42, .41), ring(.17, .77, .18), ring(.83, .77, .18)]), [ring(.34, .52, .052), ring(.66, .52, .052), oval(.5, .28, .21, .16)]), [oval(.5, .32, .085, .06)]),
+    lapin: () => M(U([oval(.42, .29, .37, .3), oval(.24, .76, .105, .29, .12), oval(.6, .76, .105, .29, -.12)]), [ring(.28, .34, .05), ring(.56, .34, .05), oval(.42, .2, .06, .045), oval(.24, .78, .04, .17, .12), oval(.6, .78, .04, .17, -.12)]),
+    papillon: () => { const a = [oval(.25, .68, .27, .22, -.45), oval(.3, .26, .21, .19, .5)]; return U(M(U(a, a.map(p => miroir(p, .55))), [...trait([[.55, 0], [.55, 1.05]], .15), ring(.23, .7, .07), ring(.87, .7, .07)]), [oval(.55, .45, .04, .36)], trait([[.55, .78], [.42, 1]], .04), trait([[.55, .78], [.68, 1]], .04)); },
+    poisson: () => M(U([oval(.66, .42, .5, .32), [[.26, .42], [-.14, .76], [-.04, .42], [-.14, .08]], [[.5, .68], [.72, .94], [.86, .68]]]), [ring(.93, .5, .055), ...trait(arcP(.44, .42, .3, -42, 42), .05)]),
+    abeille: () => U(M([oval(.55, .32, .46, .28)], [bx(.32, -1, .41, 2), bx(.55, -1, .64, 2), ring(.88, .38, .04)]), [oval(.42, .78, .13, .22, .35), oval(.68, .78, .13, .22, -.25)]),
+    tortue: () => U(M(I([oval(.55, .26, .46, .5)], [bx(-1, .26, 3, 2)]), [...trait([[.3, .3], [.44, .52], [.66, .52], [.8, .3]], .045), ...trait([[.44, .52], [.4, .74]], .045), ...trait([[.66, .52], [.7, .74]], .045)]), M([ring(1.14, .42, .16)], [ring(1.18, .47, .035)]), [bx(.96, .26, 1.1, .38), bx(.2, .02, .36, .2), bx(.72, .02, .88, .2)]),
+    dauphin: () => U([[[0, .34], [.1, .3], [.3, .5], [.62, .62], [.72, .82], [.82, .64], [1.02, .52], [1.2, .3], [1.36, .24], [1.36, .18], [1.18, .16], [.98, .18], [.84, .02], [.8, .2], [.5, .26], [.28, .2], [.18, 0], [.12, .2], [-.1, .22]]]),
+    os: () => U([ring(.16, .56, .16), ring(.16, .28, .16), ring(1.14, .56, .16), ring(1.14, .28, .16), bx(.16, .3, 1.14, .54)]),
+    // fête
+    fantome: () => M(U([ring(.42, .58, .4, 60), bx(.02, .13, .82, .6), ring(.155, .14, .135), ring(.42, .14, .135), ring(.685, .14, .135)]), [oval(.29, .62, .065, .1), oval(.55, .62, .065, .1), oval(.42, .4, .06, .075)]),
+    citrouille: () => U(M(U([oval(.3, .4, .3, .38), oval(.6, .4, .3, .4), oval(.9, .4, .3, .38)]), [[[.28, .46], [.5, .46], [.4, .64]], [[.7, .46], [.92, .46], [.8, .64]], [[.24, .32], [.4, .26], [.48, .33], [.56, .24], [.64, .33], [.72, .26], [.96, .32], [.8, .13], [.6, .09], [.4, .13]]]), [[[.53, .82], [.67, .82], [.74, 1], [.6, 1]]]),
+    crane: () => M(U([oval(.45, .6, .44, .4), bx(.2, .02, .7, .4)]), [ring(.28, .55, .115), ring(.62, .55, .115), [[.4, .34], [.5, .34], [.45, .44]], bx(.33, -.1, .38, .16), bx(.52, -.1, .57, .16)]),
+    cadeau: () => U([bx(0, 0, .4, .56), bx(.52, 0, .92, .56), bx(-.05, .61, .4, .77), bx(.52, .61, .97, .77), oval(.28, .9, .17, .085, -.4), oval(.64, .9, .17, .085, .4)]),
+    gateau: () => U([ring(.26, .58, .16), ring(.5, .7, .22), ring(.74, .58, .16), bx(.26, .46, .74, .62), ring(.5, 1.03, .075)], M([[[.16, .4], [.84, .4], [.72, 0], [.28, 0]]], [bx(.38, -1, .43, .42), bx(.57, -1, .62, .42)])),
+    ballon: () => U(M([oval(.36, .66, .33, .36)], [...trait(arcP(.36, .66, .2, 100, 165), .05)]), [[[.36, .32], [.27, .22], [.45, .22]]], trait([[.36, .22], [.42, .12], [.32, .02], [.38, -.1]], .045)),
+    trophee: () => U([[[.2, 1], [.8, 1], [.76, .62], [.62, .42], [.38, .42], [.24, .62]], bx(.44, .18, .56, .45), bx(.28, 0, .72, .14)], trait(arcP(.22, .78, .15, 90, 270), .07), trait(arcP(.78, .78, .15, -90, 90), .07)),
+    noeud: () => U(M(U([[[.6, .4], [.05, .78], [0, .7], [0, .1], [.05, .02]], [[.6, .4], [1.15, .78], [1.2, .7], [1.2, .1], [1.15, .02]]]), [ring(.6, .4, .18)]), [ring(.6, .4, .125)]),
+    bague: () => U(M([ring(.5, .36, .36, 60)], [ring(.5, .36, .27, 50)]), M([[[.3, .92], [.7, .92], [.84, .8], [.5, .5], [.16, .8]]], trait([[.1, .78], [.9, .78]], .04))),
+    // loisirs
+    foot: () => { const p = Array.from({ length: 5 }, (_, i) => i * 72 + 90), v = (a, r) => [.5 + r * Math.cos(a * DEG), .5 + r * Math.sin(a * DEG)]; return M([ring(.5, .5, .5, 70)], [p.map(a => v(a, .17)), ...p.flatMap(a => trait([v(a, .15), v(a, .33)], .045)), ...p.map(a => [v(a, .32), v(a - 13, .4), v(a - 11, .455), v(a + 11, .455), v(a + 13, .4)]), ...p.flatMap(a => trait([v(a + 12, .41), v(a + 36, .37), v(a + 60, .41)], .04))]); },
+    basket: () => M([ring(.5, .5, .5, 70)], [...trait([[-.1, .5], [1.1, .5]], .045), ...trait([[.5, -.1], [.5, 1.1]], .045), ...trait(arcP(-.2, .5, .46, -80, 80), .045), ...trait(arcP(1.2, .5, .46, 100, 260), .045)]),
+    haltere: () => U([bx(.2, .43, 1.2, .57), bx(.12, .14, .28, .86), bx(1.12, .14, 1.28, .86), bx(-.06, .27, .07, .73), bx(1.33, .27, 1.46, .73)]),
+    guitare: () => M(U([oval(.35, .19, .24, .2), oval(.35, .44, .18, .16), bx(.31, .5, .39, 1.04), bx(.27, 1, .43, 1.14)]), [ring(.35, .36, .065), bx(.24, .12, .46, .165)]),
+    micro: () => U(trait([[.4, .62], [.4, .84]], .3), trait(arcP(.4, .6, .28, 180, 360), .065), [bx(.365, .08, .435, .34), bx(.2, 0, .6, .09)]),
+    casque: () => U(M(I([ring(.5, .45, .47, 60)], [bx(-1, .45, 2, 2)]), [ring(.5, .45, .38, 60)]), trait([[.1, .18], [.1, .42]], .19), trait([[.9, .18], [.9, .42]], .19)),
+    photo: () => U(M(U([bx(0, .02, 1.2, .74), [[.34, .7], [.42, .9], [.78, .9], [.86, .7]]]), [ring(.6, .38, .26), ring(1.05, .6, .045)]), [ring(.6, .38, .18)]),
+    tente: () => U([[[0, 0], [.72, .9], [.72, .56], [.42, 0]], [[1.44, 0], [.72, .9], [.72, .56], [1.02, 0]]], trait([[.72, .84], [.72, 1.02]], .05)),
+    boussole: () => U(M([ring(.5, .5, .5, 60)], [ring(.5, .5, .41, 60)]), M([[[.5, .5], [.68, .82], [.62, .44]], [[.5, .5], [.68, .82], [.4, .56]], [[.5, .5], [.32, .18], [.6, .44]], [[.5, .5], [.32, .18], [.4, .56]]], [ring(.5, .5, .035)])),
+    // véhicules
+    voiture: () => U(M(U([bx(.04, .2, 1.36, .5), [[0, .24], [.1, .5], [.3, .52], [.46, .82], [.98, .82], [1.18, .5], [1.38, .44], [1.4, .24]]]), [ring(.34, .2, .185), ring(1.06, .2, .185), [[.42, .53], [.53, .74], [.69, .74], [.69, .53]], [[.76, .53], [.76, .74], [.94, .74], [1.06, .53]]]), [ring(.34, .2, .135), ring(1.06, .2, .135)]),
+    fusee: () => U(M(U([I([oval(.35, .42, .23, .62)], [bx(-1, .18, 2, 2)])[0], [[.16, .5], [-.04, .3], [-.04, .1], [.18, .24]], [[.54, .5], [.74, .3], [.74, .1], [.52, .24]]]), [ring(.35, .66, .085)]), [[[.23, .13], [.47, .13], [.35, -.14]]]),
+    avion: () => U([oval(.5, .5, .085, .52), [[.5, .66], [0, .36], [0, .26], [.5, .4], [1, .26], [1, .36]], [[.5, .2], [.28, .06], [.28, -.01], [.5, .06], [.72, -.01], [.72, .06]]]),
+    velo: () => { const r = x => M([ring(x, .28, .28, 50)], [ring(x, .28, .215, 50)]); return U(r(.28), r(1.18), trait([[.28, .28], [.52, .66], [.98, .66], [.66, .28], [.28, .28]], .055), trait([[.66, .28], [.46, .78]], .055), trait([[1.18, .28], [.94, .82], [1.08, .86]], .055), trait([[.36, .79], [.56, .79]], .07)); },
+    camion: () => U(M(U([bx(0, .2, .88, .84), [[.93, .2], [.93, .66], [1.18, .66], [1.36, .44], [1.36, .2]]]), [ring(.28, .18, .175), ring(1.1, .18, .175), [[1, .44], [1, .58], [1.14, .58], [1.24, .44]]]), [ring(.28, .18, .125), ring(1.1, .18, .125)]),
+    helice: () => M(U([ring(.5, .5, .13)], ...[90, 210, 330].map(a => [tourne(oval(.72, .53, .28, .1, .12), a, .5, .5)])), [ring(.5, .5, .05)]),
+    // gourmand
+    pizza: () => U(M([[[.1, .78], [.9, .78], [.5, 0]]], [ring(.34, .64, .075), ring(.62, .62, .085), ring(.48, .36, .07)]), trait([[.09, .91], [.91, .91]], .14)),
+    cafe: () => U([[[.08, .56], [.72, .56], [.66, .12], [.14, .12]], bx(0, 0, .8, .07)], M([ring(.72, .38, .17)], [ring(.72, .38, .1), bx(0, 0, .69, 1)]), trait([[.27, .64], [.32, .75], [.25, .86], [.3, .97]], .05), trait([[.51, .64], [.56, .75], [.49, .86], [.54, .97]], .05)),
+    cerise: () => U(M([ring(.22, .22, .22)], trait(arcP(.22, .22, .12, 100, 170), .045)), [ring(.76, .18, .2)], trait([[.24, .42], [.38, .72], [.62, .96]], .05), trait([[.74, .36], [.7, .68], [.62, .96]], .05), [oval(.84, .9, .2, .09, -.25)]),
+    glace: () => U([[[.14, .42], [.66, .42], [.4, -.12]]], M(U([ring(.4, .72, .29, 50)], trait([[.16, .55], [.64, .55]], .11)), trait(arcP(.4, .72, .18, 100, 165), .045))),
+    // objets
+    maison: () => M(U([[[-.04, .5], [.5, 1], [1.04, .5]], bx(.1, 0, .9, .54), bx(.72, .62, .84, .94)]), [bx(.42, -.1, .6, .32), bx(.2, .26, .34, .4), bx(.68, .26, .82, .4)]),
+    cle: () => M(U([ring(.24, .5, .24), bx(.4, .44, 1.2, .56), bx(.88, .26, .97, .5), bx(1.08, .22, 1.2, .5)]), [ring(.2, .5, .1)]),
+    ancre: () => U(M([ring(.5, .9, .12)], [ring(.5, .9, .055)]), [bx(.46, .04, .54, .82), bx(.28, .66, .72, .74)], trait(arcP(.5, .4, .38, 195, 345), .08), [[[.02, .28], [.06, .54], [.26, .36]], [[.98, .28], [.94, .54], [.74, .36]]]),
+    ampoule: () => U(M(U([ring(.4, .66, .34, 60), [[.22, .4], [.58, .4], [.54, .24], [.26, .24]]]), trait([[.3, .58], [.36, .7], [.4, .56], [.44, .7], [.5, .58]], .04)), [bx(.26, .12, .54, .19), bx(.3, 0, .5, .07)]),
+    livre: () => U([[[0, .1], [.24, .16], [.52, .06], [.52, .72], [.24, .82], [0, .76]], [[1.12, .1], [.88, .16], [.6, .06], [.6, .72], [.88, .82], [1.12, .76]]]),
+    moustache: () => { const a = [[.62, .5], [.5, .62], [.34, .6], [.2, .42], [.06, .4], [-.06, .54], [-.08, .34], [.06, .2], [.3, .18], [.5, .28], [.62, .42]]; return U([a, miroir(a, .62)]); },
+    // tech et signes
+    engrenage: () => M(U([ring(.5, .5, .37, 60)], Array.from({ length: 8 }, (_, i) => tourne([[.4, .8], [.6, .8], [.565, 1], [.435, 1]], i * 45, .5, .5))), [ring(.5, .5, .16)]),
+    robot: () => M(U([bx(.1, .08, .9, .72), bx(-.03, .28, .06, .54), bx(.94, .28, 1.03, .54), ring(.5, .94, .075)], trait([[.5, .7], [.5, .9]], .06)), [ring(.31, .48, .09), ring(.69, .48, .09), bx(.3, .19, .7, .27)]),
+    alien: () => M(U([oval(.42, .62, .41, .38), [[.05, .5], [.79, .5], [.5, .03], [.34, .03]]]), [oval(.25, .5, .075, .15, .65), oval(.59, .5, .075, .15, -.65)]),
+    smiley: () => M([ring(.5, .5, .5, 70)], [oval(.33, .64, .06, .1), oval(.67, .64, .06, .1), ...trait(arcP(.5, .5, .28, 200, 340), .075)]),
+    wifi: () => U([ring(.5, .1, .1)], ...[.3, .52, .74].map(r => trait(arcP(.5, .1, r, 45, 135), .1))),
+    diese: () => U(trait([[.28, .04], [.42, .96]], .1), trait([[.6, .04], [.74, .96]], .1), trait([[.08, .32], [.86, .32]], .1), trait([[.14, .68], [.94, .68]], .1)),
+    fleche: () => U([bx(0, .4, .7, .6), [[.62, .16], [1.1, .5], [.62, .84]]]),
+    coche: () => U(trait([[.08, .46], [.36, .14], [.98, .86]], .17))
+  };
+  for (const k in PLUS) { let c; SYMBOLS[k] = () => c ||= PLUS[k](); }
+
+  // --- Autres façons d'éclairer le texte ou le logo : (zone g, hauteur u, cadre [x0, y0, x1, y1]) -> zone lumineuse ---
+  const hasardDe = n => () => (n = n * 48271 % 2147483647) / 2147483647, bande = (pts, w) => [[...pts.map(([x, y]) => [x, y - w / 2]), ...pts.map(([x, y]) => [x, y + w / 2]).reverse()]];
+  const inter = (a, b) => bool('ctIntersection', a, b), CU = ps => union(toC(ps.map(ccw)));
+  const colonne = (ps, x) => { const r = []; for (const p of ps) for (let a = 0, e = p.length - 1; a < p.length; e = a++) { const A = p[e], B = p[a], X = x * S + .5; if ((A.X > X) !== (B.X > X)) r.push((A.Y + (B.Y - A.Y) * (X - A.X) / (B.X - A.X)) / S); } return r; };
+  const dans = (ps, x, y) => rowHits(ps, y).filter(h => h < x).length % 2 === 1, glisse = (ps, dx, dy) => ps.map(p => p.map(v => ({ X: v.X + Math.round(dx * S), Y: v.Y + Math.round(dy * S) })));
+  const semis = (g, k, u, [x0, y0, x1, y1]) => { const z = Math.max(5, u * .13), p = z * 1.5, o = []; let j = 0; for (let y = y0 + p * .3; y < y1; y += p * .8, j++) for (let x = x0 + (j % 2 ? p * .3 : p * .8); x < x1; x += p) o.push(...SYMBOLS[k]().map(q => q.map(([a, b]) => [x + (a - .5) * z, y + (b - .5) * z]))); return diff(g, toC(o)); };
+  const LUMIERES = {
+    vagues: (g, u, [x0, y0, x1, y1]) => { const p = Math.max(6, u * .13), c = []; for (let y = y0; y < y1 + p; y += p) { const l = []; for (let x = x0 - 2; x <= x1 + 2; x += 1.2) l.push([x, y + p * .28 * Math.sin(x / p * 2.6)]); c.push(...bande(l, 1.5)); } return diff(g, toC(c)); },
+    zigzag: (g, u, [x0, y0, x1, y1]) => { const p = Math.max(6, u * .13), c = []; for (let y = y0; y < y1 + p; y += p) { const l = []; let i = 0; for (let x = x0 - p; x <= x1 + p; x += p * .7) l.push([x, y + (i++ % 2 ? .3 : -.3) * p]); c.push(...bande(l, 1.7)); } return diff(g, toC(c)); },
+    briques: (g, u, [x0, y0, x1, y1]) => { const p = Math.max(5.5, u * .12), c = []; let j = 0; for (let y = y0 + p; y < y1 + p; y += p, j++) { c.push(bx(x0 - 1, y - .6, x1 + 1, y + .6)); for (let x = x0 + (j % 2 ? p : 0); x < x1; x += p * 2) c.push(bx(x - .6, y - p, x + .6, y)); } return diff(g, toC(c)); },
+    losanges: (g, u, [x0, y0, x1, y1]) => { const p = Math.max(8, u * .17), h = y1 - y0, c = []; for (let x = x0 - h; x < x1 + h; x += p) c.push([[x, y0 - 1], [x + 1.5, y0 - 1], [x + h + 3.5, y1 + 1], [x + h + 2, y1 + 1]], [[x, y1 + 1], [x + h + 2, y0 - 1], [x + h + 3.5, y0 - 1], [x + 1.5, y1 + 1]]); return diff(g, toC(c.map(ccw))); },
+    damier: (g, u, [x0, y0, x1, y1]) => { const p = Math.max(5, u * .1, Math.sqrt(g.reduce((a, q) => a + area(q), 0) / 260)), c = []; let j = 0; for (let y = y0; y < y1; y += p, j++) for (let x = x0 + (j % 2 ? p : 0); x < x1; x += 2 * p) c.push(bx(x + .35, y + .35, x + p - .35, y + p - .35)); return union(diff(g, offset(g, -1.6)), inter(g, toC(c))); },
+    ecailles: (g, u, [x0, y0, x1, y1]) => { const p = Math.max(8.5, u * .17), c = []; let j = 0; for (let y = y0; y < y1 + p; y += p * .56, j++) for (let x = x0 + (j % 2 ? p / 2 : 0); x < x1 + p; x += p) c.push(...trait(arcP(x, y, p / 2, 180, 360, 12), 1.3)); return diff(g, toC(c)); },
+    zebre: (g, u, [x0, y0, x1, y1]) => { const p = Math.max(9, u * .19), c = []; for (let x = x0 - p; x < x1 + p * 2; x += p) { const a = [], b = []; for (let y = y0 - 2; y <= y1 + 2; y += 1.5) { const m = x + .3 * p * Math.sin(y / p * 1.9 + x) + (y - y0) * .22, q = p * (.17 + .09 * Math.sin(y / p * 2.7 + x * 1.7)); a.push([m + q, y]); b.unshift([m - q, y]); } c.push([...a, ...b]); } return diff(g, toC(c)); },
+    bulles: (g, u, [x0, y0, x1, y1]) => { const r = hasardDe(11), c = []; for (let i = 0; i < 1500 && c.length < 90; i++) { const q = u * (.022 + .05 * r() ** 2) + .8, x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0); if (dans(g, x, y) && c.every(v => Math.hypot(v[0] - x, v[1] - y) > v[2] + q + 1.4)) c.push([x, y, q]); } return diff(g, toC(c.map(v => ring(...v, 28)))); },
+    coeurs: (g, u, b) => semis(g, 'coeur', u, b), etoiles: (g, u, b) => semis(g, 'etoile', u, b),
+    soleil: (g, u, [x0, y0, x1, y1]) => { const x = (x0 + x1) / 2, y = y0 - u * .15, R = Math.hypot(x1 - x0, y1 - y0) + u, c = []; for (let a = 0; a < 180; a += 9) c.push([[x, y], [x + R * Math.cos((a + 2.2) * DEG), y + R * Math.sin((a + 2.2) * DEG)], [x + R * Math.cos((a + 5.6) * DEG), y + R * Math.sin((a + 5.6) * DEG)]]); return diff(g, toC(c)); },
+    cible: (g, u, [x0, y0, x1, y1]) => { const x = (x0 + x1) / 2, y = (y0 + y1) / 2, p = Math.max(6, u * .13); let c = []; for (let r = p * .7; r < Math.hypot(x1 - x0, y1 - y0) / 2 + p; r += p) c.push(ring(x, y, r + .75, 140), ring(x, y, r - .75, 140, true)); return diff(g, toC(c)); },
+    toile: (g, u, [x0, y0, x1, y1]) => { const x = x0 + (x1 - x0) * .3, y = y0 + (y1 - y0) * .55, R = Math.hypot(x1 - x0, y1 - y0), c = [], p = Math.max(7, u * .15), at = (a, r) => [x + r * Math.cos(a * DEG), y + r * Math.sin(a * DEG)]; for (let a = 7; a < 360; a += 30) { c.push(...trait([[x, y], at(a, R)], 1.3)); for (let r = p; r < R; r += p) c.push(...trait([at(a, r), at(a + 15, r * .88), at(a + 30, r)], 1.3)); } return diff(g, CU(c)); },
+    brise: (g, u, [x0, y0, x1, y1]) => { const r = hasardDe(23), c = [], n = Math.max(2, Math.round((x1 - x0) / u / 1.3)); for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * (i + .5) / n, y = y0 + (y1 - y0) * (.35 + .3 * r()), k = 7, pts = Array.from({ length: k }, (_, j) => (j + .3 + .5 * r()) * 360 / k); pts.forEach((a, j) => { const v = (t, q) => [x + q * u * Math.cos(t * DEG), y + q * u * Math.sin(t * DEG)]; c.push(...trait([[x, y], v(a + 6, .3), v(a - 3, .75)], 1.3)); if (j % 2) c.push(...trait([v(a + 6, .3), v(pts[(j + 1) % k] + 6, .3)], 1.2)); }); } return diff(g, CU(c)); },
+    glitch: (g, u, [x0, y0, x1, y1]) => { const r = hasardDe(5), h = y1 - y0; let y = y0 - 1, o = [], i = 0; while (y < y1) { const t = Math.max(4, h * (.09 + .15 * r())), d = (i++ % 2 ? 1 : -1) * u * (.015 + .06 * r()); o.push(...glisse(inter(g, toC([bx(x0 - 9, y + .65, x1 + 9, y + t - .65)])), d, 0)); y += t; } return o; },
+    pixel: (g, u, [x0, y0, x1, y1]) => { const p = Math.max(3.2, u * .075), c = []; for (let y = y0; y < y1; y += p) { let deb = null; for (let x = x0; x <= x1 + p; x += p) { const d = dans(g, x + p / 2, y + p / 2); if (d && deb === null) deb = x; if (!d && deb !== null) { c.push(bx(deb - .12, y - .12, x + .12, y + p + .12)); deb = null; } } } return union(toC(c)); },
+    moitie: (g, u, [x0, y0, x1, y1]) => { const y = y0 + (y1 - y0) * .47; return union(inter(g, toC([bx(x0 - 9, y0 - 9, x1 + 9, y - .7)])), inter(diff(g, offset(g, -2.2)), toC([bx(x0 - 9, y + .7, x1 + 9, y1 + 9)]))); },
+    filet: g => diff(g, diff(offset(g, -1.9), offset(g, -3.2))),
+    pochoir: (g, u) => diff(g, toC(outers(g).map(p => { const b = bounds([p]), x = (b[0] + b[2]) / 2; return bx(x - .9, b[1] - 1, x + .9, b[3] + 1); }))),
+    guirlande: g => { const l = outers(offset(g, 4.4)), per = l.reduce((a, p) => a + p.reduce((s, v, i) => { const w = p[(i + 1) % p.length]; return s + Math.hypot(w.X - v.X, w.Y - v.Y) / S; }, 0), 0), pas = Math.max(6, per / 150), c = []; for (const p of l) { let d = 0; p.forEach((a, i) => { const e = p[(i + 1) % p.length], n = Math.hypot(e.X - a.X, e.Y - a.Y) / S; while (d <= n && n > 0) { const x = (a.X + (e.X - a.X) * d / n) / S, y = (a.Y + (e.Y - a.Y) * d / n) / S; if (c.every(v => Math.hypot(v[0] - x, v[1] - y) > 5)) c.push([x, y]); d += pas; } d -= n; }); } return union(g, toC(c.map(v => ring(...v, 1.75, 24)))); },
+    rayons: (g, u, [x0, y0, x1, y1]) => { const G = outers(close(outers(g), 6)), a = diff(offset(G, 10), offset(G, 3)), x = (x0 + x1) / 2, y = (y0 + y1) / 2, R = x1 - x0 + u * 2, n = Math.min(60, Math.max(26, Math.round((x1 - x0 + y1 - y0) / 6))), c = [], W = (x1 - x0) / 2 + 10, H = (y1 - y0) / 2 + 10; for (let i = 0; i < n; i++) { const t = i / n * 2 * Math.PI, q = [x + W * Math.cos(t), y + H * Math.sin(t)], d = [Math.cos(t) * H, Math.sin(t) * W], l = Math.hypot(...d), e = [d[0] / l, d[1] / l]; c.push(...trait([[q[0] - e[0] * 40, q[1] - e[1] * 40], [q[0] + e[0] * 40, q[1] + e[1] * 40]], 2.3).filter(p => p.length === 4)); } return union(g, inter(a, CU(c))); },
+    neige: (g, u) => { const a = offset(outers(g), 1.6), n = open(diff(offset(a, .8), glisse(offset(a, .8), 0, -u * .1)), .9); return union(diff(g, offset(n, 1.4)), n); },
+    flammes: (g, u, [x0, , x1]) => { const r = hasardDe(31), c = []; for (let x = x0 + u * .07; x < x1 - u * .04; x += u * .115) { const h = colonne(g, x); if (!h.length) continue; const t = Math.max(...h), l = u * (.16 + .26 * r()), w = u * .062, d = u * .05 * (r() - .3); c.push([[x - w, t - u * .05], [x + w, t - u * .05], [x + w * .95, t + l * .25], [x + w * .5 + d, t + l * .6], [x + d * 1.6, t + l], [x - w * .35 + d * .5, t + l * .6], [x - w * .95, t + l * .25]]); } return close(union(g, CU(c)), .7); }
+  };
+
+  // --- Autres formes de corps, centrées sur le texte de largeur w et hauteur h ; le bas reste plat ---
+  const pied = (w, h, l = .3) => bx(-w * l, -h, w * l, -h * .45), disque = (a, b, n = 160) => ring(0, 0, 1, n).map(([x, y]) => [x * a, y * b]);
+  const FORMES = {
+    coeur: (w, h) => { const W = w * 1.22, H = Math.max(h * 1.9, W * .72); return M(SYMBOLS.coeur().map(p => p.map(([x, y]) => [(x - .5) * W, (y - .56) * H])), [bx(-W, -H, W, -H * .43)]); },
+    eclat: (w, h) => { const n = Math.max(22, Math.round(w / h * 11)), p = []; for (let i = 0; i < n * 2; i++) { const t = i / n * Math.PI, k = i % 2 ? .62 : .62 + .13 + .05 * Math.sin(i * 2.3), e = i % 2 ? 0 : h * .1; p.push([Math.cos(t) * (w * .62 + (k - .62) * h), Math.sin(t) * (h * k + e)]); } return [p, pied(w, h * .78)]; },
+    festons: (w, h) => { const a = w * .6, b = h * .66, c = [disque(a, b)], per = Math.PI * (a + b), n = Math.max(12, Math.round(per / (h * .3))); let d = 0, L = 0, q = []; for (let i = 0; i <= 720; i++) q.push([a * Math.cos(i / 360 * Math.PI), b * Math.sin(i / 360 * Math.PI)]); for (let i = 0; i < 720; i++) L += Math.hypot(q[i + 1][0] - q[i][0], q[i + 1][1] - q[i][1]); const pas = L / n; for (let i = 0, k = 0; i < 720; i++) { if (d >= k * pas && k < n) { c.push(ring(...q[i], pas * .52, 40)); k++; } d += Math.hypot(q[i + 1][0] - q[i][0], q[i + 1][1] - q[i][1]); } return [...c, pied(w, b + pas * .5, .28)]; },
+    octogone: (w, h) => { const c = h * .28; return [[[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2 + c, -h / 2 + c], [w / 2 + c, h / 2 - c], [w / 2, h / 2], [-w / 2, h / 2], [-w / 2 - c, h / 2 - c], [-w / 2 - c, -h / 2 + c]]]; },
+    penche: (w, h) => [[[-w / 2 - h * .3, -h / 2], [w / 2, -h / 2], [w / 2 + h * .3, h / 2], [-w / 2, h / 2]]],
+    arche: (w, h) => [bx(-w / 2, -h / 2, w / 2, h / 2), ring(0, 0, 1, 160).map(([x, y]) => [x * w / 2, h / 2 - .5 + y * Math.min(h * .55, w / 2)])],
+    ticket: (w, h) => M([bx(-w / 2 - h * .3, -h / 2, w / 2 + h * .3, h / 2)], [ring(-w / 2 - h * .3, 0, h * .18, 50), ring(w / 2 + h * .3, 0, h * .18, 50)]),
+    etiquette: (w, h) => [[[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2], [-w / 2 - h * .42, h * .16], [-w / 2 - h * .42, -h * .16]]],
+    ecusson: (w, h) => { const p = [[-w / 2, h * .56], [w / 2, h * .56]], a = []; for (let i = 0; i <= 40; i++) { const t = i / 40; a.push([w / 2 * Math.cos(t * Math.PI / 2) ** .7, -h * .3 - h * .75 * t ** 1.4]); } return [[...a, ...miroir(a, 0).reverse(), ...p], [[-w / 2, h * .54], [-w / 4, h * .66], [0, h * .8], [w / 4, h * .66], [w / 2, h * .54]], bx(-w * .2, -h * 1.05, w * .2, -h * .6)]; },
+    drapeau: (w, h) => { const f = x => h * .09 * Math.sin((x / w + .5) * Math.PI * 3), a = [], b = []; for (let i = 0; i <= 80; i++) { const x = -w / 2 + w * i / 80; a.push([x, -h / 2 + f(x)]); b.unshift([x, h / 2 + f(x)]); } return [[...a, ...b], bx(-w / 2 - h * .12, -h * .62, -w / 2 + h * .06, h * .74), ring(-w / 2 - h * .03, h * .76, h * .12, 40), bx(w * .1, -h * .62, w * .42, -h * .3)]; },
+    vague: (w, h) => { const n = Math.max(3, Math.round(w / h * 2)), p = [[w / 2, -h / 2], [-w / 2, -h / 2]].reverse(); for (let i = 160; i >= 0; i--) { const t = i / 160; p.push([-w / 2 + w * t, h / 2 + h * .2 * Math.abs(Math.sin(t * n * Math.PI))]); } return [p]; },
+    bulle: (w, h) => { const r = h * .28; return [bx(-w / 2 + r, -h / 2, w / 2 - r, h / 2), bx(-w / 2, -h / 2 + r, w / 2, h / 2 - r), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => ring(a * (w / 2 - r), b * (h / 2 - r), r, 60)), [[-w / 2 - h * .34, -h / 2], [-w / 2 + h * .5, -h / 2], [-w / 2 + h * .1, h * .05]]]; },
+    maison: (w, h) => { const t = Math.min(h * 1.1, w * .32); return [bx(-w / 2, -h / 2, w / 2, h / 2 + 1), [[-w / 2 - h * .18, h / 2], [w / 2 + h * .18, h / 2], [0, h / 2 + t]], bx(w * .2, h / 2, w * .2 + h * .2, h / 2 + t * .9)]; },
+    chateau: (w, h) => { const q = h * .2, n = Math.max(2, Math.floor(w / (q * 2))), p = w / n, o = [bx(-w / 2, -h / 2, w / 2, h / 2)]; for (let i = 0; i < n; i++) o.push(bx(-w / 2 + p * (i + .25), h / 2 - 1, -w / 2 + p * (i + .75), h / 2 + q)); for (const s of [-1, 1]) { const x = s * (w / 2 + h * .2); o.push(bx(x - h * .27, -h / 2, x + h * .27, h * .78), bx(x - h * .33, h * .7, x + h * .33, h * .86), bx(x - h * .33, h * .8, x - h * .15, h * 1.02), bx(x + h * .15, h * .8, x + h * .33, h * 1.02)); } return o; },
+    couronne: (w, h) => { const n = Math.max(3, Math.min(7, Math.round(w / h * 1.7))), o = [bx(-w / 2, -h / 2, w / 2, h / 2)], p = w / n; for (let i = 0; i < n; i++) { const x = -w / 2 + p * (i + .5), t = h * (.42 + .16 * (1 - Math.abs(i - (n - 1) / 2) / (n / 2))); o.push([[x - p / 2, h / 2 - 1], [x + p / 2, h / 2 - 1], [x, h / 2 + t]], ring(x, h / 2 + t, h * .1, 40)); } return o; },
+    montagne: (w, h) => { const o = [bx(-w / 2, -h / 2, w / 2, h / 2)], n = Math.max(3, Math.round(w / h * 1.4)), p = w / n; for (let i = 0; i < n; i++) { const x = -w / 2 + p * (i + .5), t = h * [.5, .85, .4, .68, .55][i % 5], q = Math.min(p * .95, x + w / 2 + h * .08, w / 2 - x + h * .08); o.push([[x - q, h / 2 - 1], [x + q, h / 2 - 1], [x, h / 2 + t]]); } return o; },
+    chat: (w, h) => { const e = Math.min(h * .62, w * .3); return [...FORMES.bulle0(w, h), [[-w / 2 + 1, h * .1], [-w / 2 + h * .06, h / 2 + e * .95], [-w / 2 + e * 1.25, h / 2 - 1]], [[w / 2 - 1, h * .1], [w / 2 - h * .06, h / 2 + e * .95], [w / 2 - e * 1.25, h / 2 - 1]]]; },
+    ours: (w, h) => { const r = Math.min(h * .36, w * .17); return [...FORMES.bulle0(w, h), ring(-w / 2 + r * .9, h / 2 + r * .25, r, 60), ring(w / 2 - r * .9, h / 2 + r * .25, r, 60)]; },
+    lapin: (w, h) => { const r = Math.min(h * .24, w * .1), x = Math.min(w * .2, h * .6); return [...FORMES.bulle0(w, h), tourne(disque(r, h * .62, 80).map(([a, b]) => [a - x, b + h * .85]), 10, -x, h / 2), tourne(disque(r, h * .62, 80).map(([a, b]) => [a + x, b + h * .85]), -10, x, h / 2)]; },
+    bulle0: (w, h) => FORMES.bulle(w, h).slice(0, -1),
+    ailes: (w, h) => { const o = [...FORMES.bulle0(w, h)]; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const l = h * (.95 - i * .17); o.push(oval(l * .72, 0, l * .62, h * .13, .5 - i * .27).map(([x, y]) => [s * (x + w / 2 - h * .22), y + h * (.2 - i * .16)])); } return o; },
+    voiture: (w, h) => { const r = h * .24, c = Math.min(w * .26, h * 1.1); return [bx(-w / 2 - h * .12, -h / 2, w / 2 + h * .12, h * .42), [[-w / 2, h * .4], [w / 2, h * .4], [w / 2 - h * .14, h * .54], [-w / 2 + h * .14, h * .54]], [[-c * 1.5, h * .5], [c * 1.5, h * .5], [c * .95, h * 1.08], [-c, h * 1.08]], ring(-w * .3, -h / 2, r, 60), ring(w * .3, -h / 2, r, 60)]; },
+    train: (w, h) => { const r = h * .2, n = Math.max(2, Math.round(w / h * 1.3)), o = [bx(-w / 2 - h * .08, -h / 2, w / 2 + h * .2, h / 2), bx(-w / 2 - h * .08, h * .4, -w / 2 + h * .62, h * 1.02), bx(-w / 2 - h * .2, h * .95, -w / 2 + h * .74, h * 1.12), bx(w / 2 - h * .34, h * .4, w / 2 - h * .1, h * .92), [[w / 2 - h * .44, h * .98], [w / 2 - h * .34, h * .8], [w / 2 - h * .1, h * .8], [w / 2, h * .98]], ring(w / 2 - h * .75, h * .5, h * .16, 40), [[w / 2 + h * .15, -h * .15], [w / 2 + h * .5, -h * .7], [w / 2 + h * .1, -h * .7]]]; for (let i = 0; i < n; i++) o.push(ring(-w / 2 + h * .2 + (w - h * .5) * i / (n - 1 || 1), -h / 2, r, 50)); return o; },
+    fusee: (w, h) => [bx(-w / 2, -h / 2, w / 2, h / 2), ring(0, 0, 1, 140).map(([x, y]) => [w / 2 - 1 + x * h * .85, y * h / 2]), [[-w / 2 + h * .55, h * .4], [-w / 2 - h * .3, h * .82], [-w / 2 - h * .05, h * .3]], [[-w / 2 + h * .55, -h * .4], [-w / 2 - h * .3, -h * .74], [-w / 2 - h * .05, -h * .3]], [[-w / 2 + 1, h * .3], [-w / 2 - h * .28, h * .28], [-w / 2 - h * .2, h * .12], [-w / 2 - h * .5, 0], [-w / 2 - h * .2, -h * .12], [-w / 2 - h * .28, -h * .28], [-w / 2 + 1, -h * .3]], bx(w * .12, -h * .74, w * .42, -h * .3)],
+    poisson: (w, h) => [disque(w * .64, h * .74), [[-w * .5, 0], [-w * .64 - h * .55, h * .62], [-w * .64 - h * .38, 0], [-w * .64 - h * .55, -h * .62]], [[-w * .2, h * .6], [w * .02, h * 1.02], [w * .22, h * .6]], bx(-w * .26, -h * .8, w * .26, -h * .4)],
+    os: (w, h) => { const r = h * .4, o = [bx(-w / 2 - h * .1, -h / 2, w / 2 + h * .1, h / 2)]; for (const a of [-1, 1]) for (const b of [-1, 1]) o.push(ring(a * (w / 2 + h * .18), b * h * .33, r, 70)); return o; },
+    bonbon: (w, h) => { const o = [bx(-w / 2, -h / 2, w / 2, h / 2), ring(-w / 2, 0, h / 2, 80), ring(w / 2, 0, h / 2, 80)]; for (const s of [-1, 1]) o.push([[w / 2 + h * .4, 0], [w / 2 + h * 1.02, h * .46], [w / 2 + h * .9, h * .22], [w / 2 + h * 1.06, 0], [w / 2 + h * .9, -h * .22], [w / 2 + h * 1.02, -h * .5], [w / 2 + h * .4, -h * .12]].map(([x, y]) => [x * s, y])); return o; },
+    cadeau: (w, h) => { const t = Math.min(h * .55, w * .3); return [bx(-w / 2, -h / 2, w / 2, h * .42), bx(-w / 2 - h * .1, h * .3, w / 2 + h * .1, h * .6), tourne(oval(-t * .8, h * .78, t * .85, t * .36), -20, 0, h * .6), tourne(oval(t * .8, h * .78, t * .85, t * .36), 20, 0, h * .6), ring(0, h * .68, t * .3, 40)]; },
+    citrouille: (w, h) => { const n = Math.max(3, Math.round(w / h * 1.6)) | 1, o = [disque(w * .56, h * .6)], p = w * 1.02 / n; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * p, k = 1 - .16 * (Math.abs(x) / (w / 2)) ** 2; o.push(disque(p * .74, h * .74 * k, 100).map(([a, b]) => [a + x, b])); } return [...o, [[-h * .1, h * .6], [h * .12, h * .6], [h * .26, h * 1.05], [h * .04, h * 1.08]], bx(-w * .34, -h * .76, w * .34, -h * .3)]; },
+    manette: (w, h) => { const r = h * .5, x = w / 2 + h * .02; return [bx(-x, -h / 2, x, h / 2), ring(-x, 0, r, 80), ring(x, 0, r, 80), tourne(oval(-x - h * .12, -h * .42, h * .34, h * .56), -14, -x, 0), tourne(oval(x + h * .12, -h * .42, h * .34, h * .56), 14, x, 0), bx(-x + h * .02, h * .45, -x + h * .7, h * .64), bx(x - h * .7, h * .45, x - h * .02, h * .64)]; }
+  };
+
   // --- Coupe : le chemin le moins visible de haut en bas, dans la fenêtre x0..x1 ---
   const rowHits = (ps, y) => { const r = []; for (const p of ps) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], Y = y * S + .5; if ((a.Y > Y) !== (b.Y > Y)) r.push((a.X + (b.X - a.X) * (Y - a.Y) / (b.Y - a.Y)) / S); } return r.sort((a, b) => a - b); };
   function seam(O, lit, bO, x0, x1) {
@@ -369,7 +516,12 @@ const Enseigne = (() => {
     const box = (a, b, c, e) => [[a, b], [c, b], [c, e], [a, e]];
     const around = (ps, m) => {
       const q = bounds(ps), w = q[2] - q[0] + 2 * m, h = q[3] - q[1] + 2 * m, cx = (q[0] + q[2]) / 2, cy = (q[1] + q[3]) / 2, need = offset(ps, m - .3);
-      for (let t = 0; ; t++) { const p = solidShape(open(FORMS[o.shape](w + t * h * .06, h + t * h * (o.shape === 'pilule' || o.shape === 'plaque' ? 0 : .02)), 2)).map(p => p.map(v => ({ X: v.X + Math.round(cx * S), Y: v.Y + Math.round(cy * S) }))); if (t > 25 || !big(diff(need, p), .05).length) return p; }
+      const neuf = FORMES[o.shape];
+      for (let t = 0; ; t++) { // on agrandit la forme jusqu'à ce que tout le texte tienne dedans
+        const f = neuf ? toC(neuf(w * (1 + .03 * t) + t * h * .02, h * (1 + .03 * t)).map(ccw)) : FORMS[o.shape](w + t * h * .06, h + t * h * (o.shape === 'pilule' || o.shape === 'plaque' ? 0 : .02));
+        let p = solidShape(open(solidShape(f), 2)); if (neuf) { const b = bounds(p); p = outers(diff(p, toC([bx(b[0] - 9, b[1] - 9, b[2] + 9, b[1] + 1.2)]))); } // le bas est aplani pour tenir debout
+        p = p.map(p => p.map(v => ({ X: v.X + Math.round(cx * S), Y: v.Y + Math.round(cy * S) }))); if (t > (neuf ? 45 : 25) || !big(diff(need, p), .05).length) return p;
+      }
     };
     let lit = g, field = null; const raw = whole ? union(g) : null;
     if (o.style === 'contour') lit = diff(offset(g, o.glow), open(g, .4));
@@ -379,6 +531,7 @@ const Enseigne = (() => {
     else if (o.style === 'rayures') { const q = bounds(g), h = q[3] - q[1], bars = []; for (let i = 0; i < 5; i++) { const y = q[1] + h * (.1 + i * .115), t = Math.max(1, h * (.034 - i * .004)); bars.push([[q[0] - 1, y - t / 2], [q[2] + 1, y - t / 2], [q[2] + 1, y + t / 2], [q[0] - 1, y + t / 2]]); } lit = diff(g, toC(bars)); }
     else if (o.style === 'ombre') { const d = o.height * .13, n = Math.ceil(d / .9), sw = []; for (let i = 0; i <= n; i++) for (const p of g) sw.push(p.map(v => ({ X: v.X + Math.round(d * i / n * S), Y: v.Y - Math.round(d * .8 * i / n * S) }))); lit = union(g, diff(close(union(sw), .5), offset(g, 1.6))); }
     else if (o.style === 'echo') lit = union(union(g, diff(offset(g, 4.4), offset(g, 2))), diff(offset(g, 8.8), offset(g, 6.4)));
+    else if (LUMIERES[o.style]) lit = LUMIERES[o.style](g, o.height, bounds(g));
     else if (['points', 'mosaique', 'hachures', 'tranche', 'fissure'].includes(o.style)) {
       const [x0, y0, x1, y1] = bounds(g), w = x1 - x0, h = y1 - y0, u = o.height, c = [];
       if (o.style === 'points') { const p = Math.max(4, u * .07), R = p * .36; for (let j = 0, y = y0 + p / 2; y < y1; y += p * .866, j++) for (let x = x0 + (j % 2 ? p : p / 2); x < x1; x += p) c.push(ring(x, y, R, 24)); lit = big(bool('ctIntersection', offset(g, .3), toC(c)), R * R * 1.7); }
@@ -409,7 +562,7 @@ const Enseigne = (() => {
       if (o.decor && !field) { // petits motifs semés dans la place libre
         const free = diff(offset(O, -o.wall - (o.frame ? 6.5 : 2.5)), offset(solid, 2.4)), q = bounds(O), put = []; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
         for (let i = 0; i < 900 && put.length < 60; i++) {
-          const sz = o.decor === 'points' ? 2.4 + rnd() * 2.6 : (o.decor === 'fleur' ? 9 : 5.5) + rnd() * 5, x = q[0] + rnd() * (q[2] - q[0]), y = q[1] + rnd() * (q[3] - q[1]), a = (rnd() - .5) * .8; if (put.some(p => Math.hypot(p.x - x, p.y - y) < (p.sz + sz) / 2 + 1.6)) continue;
+          const sz = o.decor === 'points' ? 2.4 + rnd() * 2.6 : (/^(flocon|papillon|feuille|smiley)$/.test(o.decor) ? 11 : /^(fleur|patte|trefle|soleil|note|fantome|nuage|sapin)$/.test(o.decor) ? 9 : 5.5) + rnd() * 5, x = q[0] + rnd() * (q[2] - q[0]), y = q[1] + rnd() * (q[3] - q[1]), a = (rnd() - .5) * .8; if (put.some(p => Math.hypot(p.x - x, p.y - y) < (p.sz + sz) / 2 + 1.6)) continue;
           if (rowHits(free, y).filter(h => h < x).length % 2 === 0) continue;
           const src = o.decor === 'points' ? [ring(.5, .5, .5)] : SYMBOLS[o.decor](), P = toC(src.map(p => p.map(([u, v]) => { u = (u - .5) * sz; v = (v - .5) * sz; return [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)]; })));
           if (!big(diff(P, free), .02).length) put.push({ x, y, sz, P });
@@ -505,6 +658,6 @@ const Enseigne = (() => {
     }
     return { ok: put.every(q => q.B.ok), text: step(name, put) };
   }
-  return { design, mesh, exportStep, SYMBOLS: Object.keys(SYMBOLS), symbol: k => SYMBOLS[k]() };
+  return { design, mesh, exportStep, SYMBOLS: Object.keys(SYMBOLS), symbol: k => SYMBOLS[k](), LUMIERES: Object.keys(LUMIERES), FORMES: Object.keys(FORMES).filter(k => k !== 'bulle0') };
 })();
 if (typeof module !== 'undefined') module.exports = Enseigne;

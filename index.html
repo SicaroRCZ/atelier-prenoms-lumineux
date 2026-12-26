@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <title>Atelier prénoms lumineux</title>
 <meta name="description" content="Crée un prénom ou un logo lumineux à imprimer en 3D : aperçu 3D, prix de vente calculé et fichier STEP.">
-<meta name="claude:search" content="Atelier pour créer un prénom ou un logo lumineux à imprimer en 3D, en six étapes : création, style, couleurs, taille, prix, fichiers. Aperçu 3D, 111 polices, vignettes de styles, calcul du prix de vente avec filaments, électronique, temps et marge, créations enregistrées, export STEP pour Bambu Studio ou Fusion 360. Lampe prénom LED, lightbox, name sign generator.">
+<meta name="claude:search" content="Atelier pour créer un prénom ou un logo lumineux à imprimer en 3D, en six étapes : création, style, couleurs, taille, prix, fichiers. Aperçu 3D, 111 polices, 37 styles lumineux, 36 formes de corps, 75 symboles, calcul du prix de vente avec filaments, électronique, temps et marge, créations enregistrées, export STEP pour Bambu Studio ou Fusion 360. Lampe prénom LED, lightbox, name sign generator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1d1512">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1512'/%3E%3Cpath d='M9 24 14 8h4l5 16h-4l-1-4h-4l-1 4z' fill='%23ffe2a8'/%3E%3C/svg%3E">
@@ -36,11 +36,11 @@
 </section>
 
 <section data-step="style">
-<h2>Ce qui s'allume</h2><div class="cards" id="style"></div><div id="r-trait"></div>
-<h2>Forme du corps</h2><div class="cards" id="shape"></div>
+<h2>Ce qui s'allume</h2><div class="cats" id="f-style"></div><div class="cards" id="style"></div><div id="r-trait"></div>
+<h2>Forme du corps</h2><div class="cats" id="f-shape"></div><div class="cards" id="shape"></div>
 <label class="c"><input type="checkbox" id="i-frame">Cadre lumineux autour</label>
 <div class="g" id="decorbox"><h3>Décor dans le fond</h3><div class="cats" id="decor"></div></div>
-<div data-only="prenom" class="g"><h2>Symbole</h2><div class="cards small" id="symbol"></div>
+<div data-only="prenom" class="g"><h2>Symbole</h2><div class="cats" id="f-symbol"></div><div class="cards small" id="symbol"></div>
 <div class="seg" id="symPos"><button data-s="start">Avant</button><button data-s="end">Après</button><button data-s="both">Des deux côtés</button></div>
 <label class="c"><input type="checkbox" id="i-under">Souligner le prénom</label>
 <details><summary>Déformer le texte</summary><div id="r-forme"></div></details></div>
