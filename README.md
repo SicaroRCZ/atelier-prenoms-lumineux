@@ -10,7 +10,8 @@ Application web pour créer un prénom ou un logo lumineux à imprimer en 3D : a
 - `prix.js` : tarifs de départ et calcul du prix
 - `catalogue.js` : polices, styles, formes, symboles, couleurs et modèles
 - `geo.js` : géométrie, découpe et export STEP
-- `led.js` : programme ESP32 des LED, animations, schéma et montage
+- `led.js` : programme ESP32 des LED, palettes, schéma et montage
+- `outils/animations.cpp` : les animations ; `node outils/genere.mjs` écrit `animations.js` pour l'aperçu et le programme
 - `worker.js`, `moteur.js` : calcul en arrière-plan
 - `vue3d.js` : aperçu 3D
 - `trace.js` : conversion d'une image de logo en contours

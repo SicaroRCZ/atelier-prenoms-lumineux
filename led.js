@@ -1,32 +1,45 @@
 // Code de la lumière : programme ESP32, aperçu des animations, schéma et liste de montage.
-// Les animations existent deux fois, en C++ dans gabarit() et en JS dans couleur() : garder les deux identiques.
+// Les animations viennent de animations.js, généré par outils/genere.mjs.
+import { CPP, animation, prepare } from './animations.js';
 export const CARTES = {
   c3: { nom: 'ESP32-C3 Super Mini', arduino: 'ESP32C3 Dev Module', cdc: true, led: 4, bouton: 3, broches: [0, 1, 3, 4, 5, 6, 7, 10] },
   esp32: { nom: 'ESP32 DevKit (30 ou 38 broches)', arduino: 'ESP32 Dev Module', cdc: false, led: 16, bouton: 27, broches: [13, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33] },
   s3: { nom: 'ESP32-S3 DevKit', arduino: 'ESP32S3 Dev Module', cdc: true, led: 4, bouton: 5, broches: [4, 5, 6, 7, 8, 15, 16, 17, 18] }
 };
-// [nom, couleurs utilisées, bouge]
-export const EFFETS = [['Fixe', 1, 0], ['Dégradé', 2, 0], ['Respiration', 1, 1], ['Vague', 2, 1], ['Arc-en-ciel', 0, 1], ['Couleurs qui changent', 0, 1], ['Chenillard', 2, 1], ['Comète', 2, 1], ['Scintillement', 1, 1], ['Bougie', 2, 1], ['Remplissage', 2, 1], ['Aller-retour', 2, 1], ['Étincelles', 1, 1], ['Cœur qui bat', 1, 1]];
-export const LED = { ledCarte: 'c3', ledPin: 4, ledBtn: 3, ledN: 0, ledRang: 0, ledOrdre: 'GRB', ledAlim: 'usb', ledMa: 500, ledLum: 60, ledVit: 50, ledEff: -1, ledInv: false, ledOff: 0, ledWifi: true, ledNom: '', ledCode: '', ledSrc: '' };
+// [nom, couleurs au minimum (0 : couleurs propres), bouge, taille réglable]. L'ordre est celui des numéros du programme.
+export const EFFETS = [['Fixe', 1, 0, 0], ['Dégradé', 2, 0, 0], ['Respiration', 1, 1, 0], ['Vague', 2, 1, 1], ['Arc-en-ciel', 0, 1, 1], ['Couleurs qui changent', 2, 1, 0], ['Chenillard', 1, 1, 1], ['Comète', 1, 1, 1], ['Scintillement', 1, 1, 0], ['Bougie', 1, 1, 0], ['Remplissage', 1, 1, 0], ['Aller-retour', 1, 1, 1], ['Étincelles', 1, 1, 0], ['Cœur qui bat', 1, 1, 0],
+  ['Blocs fixes', 2, 0, 1], ['Blocs qui défilent', 1, 1, 1], ['Train de comètes', 1, 1, 1], ['Comètes croisées', 1, 1, 1], ['Météorite', 1, 1, 1], ['Feu', 1, 1, 0], ['Aurore boréale', 2, 1, 1], ['Océan', 2, 1, 1], ['Lave', 2, 1, 1], ['Orage', 1, 1, 1], ['Pluie', 1, 1, 0], ['Neige', 1, 1, 1], ['Ondes dans l\'eau', 1, 1, 1], ['Rideau', 1, 1, 0], ['Fondu alterné', 1, 1, 1], ['Enseigne de cinéma', 1, 1, 0], ['Gauche droite', 2, 1, 0], ['Billes', 1, 1, 1], ['Houle', 1, 1, 1], ['Confettis', 2, 1, 0], ['Guirlande', 2, 1, 0], ['Écriture', 1, 1, 0], ['Pastel', 0, 1, 1], ['Plasma', 2, 1, 1], ['Égaliseur', 1, 1, 0], ['Tourbillon', 2, 1, 1], ['Lucioles', 1, 1, 0], ['Étoiles filantes', 1, 1, 1]];
+export const FAMILLES = { 'Calmes': [0, 1, 14, 2, 5, 28, 32, 36, 9], 'Vagues': [3, 4, 15, 39, 37, 21, 20, 22], 'Qui courent': [7, 16, 17, 18, 6, 11, 31, 10, 27, 35], 'Qui brillent': [8, 12, 34, 33, 40, 41, 29], 'Nature': [19, 23, 24, 25, 26, 21, 20, 22, 40, 41], 'Fête': [38, 30, 13, 33, 34, 29, 31, 6] };
+export const PALETTES = [['Arc-en-ciel', '#ff0000,#ff8000,#ffe000,#00d040,#00a0ff,#5030ff,#d000ff'], ['Feu', '#ff1500,#ff5a00,#ffb020'], ['Coucher de soleil', '#ff3c00,#ff9a3d,#ff4f8a,#7a30d0'], ['Océan', '#0020a0,#0070ff,#00d0e0'], ['Aurore', '#00ff80,#00c8c0,#5a3cff,#c040ff'], ['Forêt', '#0a5a1e,#30c040,#b8e040'], ['Bonbon', '#ff4fa0,#ffb0d8,#80e0ff,#fff0a0'], ['Néon', '#ff00c8,#00f0ff,#a8ff00'], ['Cyberpunk', '#ff0090,#7000ff,#00d0ff'], ['Pastel', '#ffb3ba,#ffdfba,#ffffba,#baffc9,#bae1ff'], ['Lavande', '#7a40ff,#c090ff,#ffd0f8'], ['Glace', '#4080ff,#a0e8ff,#f4f8ff'], ['Or', '#ff8a10,#ffc040,#ffe8b0'], ['Tropical', '#ff5a36,#ffc21a,#00c896,#0088ff'], ['Noël', '#ff1010,#10c030,#ffe2a8'], ['Halloween', '#ff6000,#7a00d0,#50ff20'], ['Saint-Valentin', '#ff0030,#ff70a0,#ffffff'], ['Belgique', '#000000,#ffd000,#ff1010'], ['France', '#1030ff,#ffffff,#ff1010']];
+const PAL = Object.fromEntries(PALETTES);
+// [nom, animation, palette, vitesse, taille, fondu, symétrie, fond]
+export const AMBIANCES = [['Feu de camp', 19, 'Feu', 50, 50, true, false], ['Aurore boréale', 20, 'Aurore', 45, 60, true, false], ['Fond marin', 21, 'Océan', 45, 60, true, false], ['Gamer', 3, 'Cyberpunk', 60, 50, true, false], ['Fête', 33, 'Néon', 65, 50, true, false], ['Lampe à lave', 22, 'Coucher de soleil', 40, 65, true, false], ['Ciel étoilé', 41, 'Glace', 45, 50, true, false, '#000414'], ['Sapin de Noël', 34, 'Noël', 45, 50, true, false], ['Halloween', 23, 'Halloween', 50, 50, true, false], ['Bonbon', 15, 'Bonbon', 40, 50, false, false], ['Amour', 13, 'Saint-Valentin', 45, 50, true, false], ['Cinéma', 29, 'Or', 50, 50, true, false], ['Comètes', 16, 'Tropical', 55, 50, true, false], ['Lucioles', 40, 'Forêt', 45, 50, true, false], ['Lever de rideau', 27, 'Coucher de soleil', 45, 50, true, false], ['Relaxation', 5, 'Lavande', 30, 50, true, false], ['Miroir', 3, 'Tropical', 50, 50, true, true], ['Veilleuse', 9, 'Or', 35, 50, true, false]].map(([nom, ledEff, p, ledVit, ledTaille, ledFondu, ledSym, ledFond = '#000000']) => ({ nom, ledPal: PAL[p], ledEff, ledVit, ledTaille, ledFondu, ledSym, ledFond }));
+export const LED = { ledCarte: 'c3', ledPin: 4, ledBtn: 3, ledN: 0, ledRang: 0, ledOrdre: 'GRB', ledAlim: 'usb', ledMa: 500, ledLum: 60, ledVit: 50, ledTaille: 50, ledFondu: true, ledSym: false, ledFond: '#000000', ledPal: '', ledSuite: '', ledDuree: 20, ledEff: -1, ledInv: false, ledOff: 0, ledWifi: true, ledNom: '', ledCode: '', ledSrc: '' };
 const borne = (v, a, b) => Math.min(b, Math.max(a, v)), ascii = t => String(t).normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '').trim();
 
 // réglages complets, une fois les valeurs automatiques remplacées
 export function config(s, metres, largeur) {
   const n = s.ledN || borne(Math.round((metres || .7) * 60), 1, 600), rang = s.ledRang || borne(Math.round((metres || .7) * 1000 / Math.max(60, (largeur || 200) - 20)), 1, 12);
+  const suite = String(s.ledSuite || '').split(',').filter(Boolean).map(Number).filter(v => EFFETS[v]).slice(0, 20), enchaine = suite.length > 1;
   const auto = s.light === 'rgb' ? 4 : { breathe: 2, flow: 3, chase: 6, twinkle: 8 }[s.anim] ?? (s.light === 'grad' ? 1 : 0);
-  return { carte: CARTES[s.ledCarte] ? s.ledCarte : 'c3', BROCHE_LED: s.ledPin, BROCHE_BOUTON: s.ledBtn, NOMBRE_LED: n, NOMBRE_RANGEES: Math.min(rang, n), ORDRE_COULEURS: 'NEO_' + s.ledOrdre, LUMINOSITE: s.ledLum, COURANT_MAX_MA: s.ledMa, EFFET: s.ledEff < 0 ? auto : s.ledEff, VITESSE: s.ledVit, COULEUR_1: s.glowc, COULEUR_2: s.glow2, SENS_INVERSE: !!s.ledInv, ARRET_AUTO_HEURES: s.ledOff, WIFI_ACTIF: !!s.ledWifi, WIFI_NOM: ascii(s.ledNom || s.name || 'Enseigne').slice(0, 28) || 'Enseigne', WIFI_CODE: ascii(s.ledCode), titre: ascii(s.name) || 'Logo' };
+  const EFFET = enchaine ? suite[0] : s.ledEff < 0 ? auto : s.ledEff, mini = Math.max(...(enchaine ? suite : [EFFET]).map(v => EFFETS[v][1]));
+  let PALETTE = s.ledPal ? s.ledPal.split(',').slice(0, 8) : s.light === 'rgb' ? PAL['Arc-en-ciel'].split(',') : s.light === 'grad' ? [s.glowc, s.glow2] : [s.glowc]; if (!s.ledPal && mini > 1 && PALETTE.length < 2) PALETTE = [s.glowc, s.glow2];
+  return { carte: CARTES[s.ledCarte] ? s.ledCarte : 'c3', BROCHE_LED: s.ledPin, BROCHE_BOUTON: s.ledBtn, NOMBRE_LED: n, NOMBRE_RANGEES: Math.min(rang, n), ORDRE_COULEURS: 'NEO_' + s.ledOrdre, LUMINOSITE: s.ledLum, COURANT_MAX_MA: s.ledMa, EFFET, PALETTE, COULEURS_FONDUES: !!s.ledFondu, COULEUR_FOND: s.ledFond, SUITE: enchaine ? suite : [EFFET], DUREE_SUITE: enchaine ? s.ledDuree : 0, VITESSE: s.ledVit, TAILLE_MOTIF: s.ledTaille, SYMETRIE: !!s.ledSym, SENS_INVERSE: !!s.ledInv, ARRET_AUTO_HEURES: s.ledOff, WIFI_ACTIF: !!s.ledWifi, WIFI_NOM: ascii(s.ledNom || s.name || 'Enseigne').slice(0, 28) || 'Enseigne', WIFI_CODE: ascii(s.ledCode), titre: ascii(s.name) || 'Logo' };
 }
 
 // --- lecture et écriture des lignes de réglage dans le code ---
-const hex = c => '0x' + String(c).replace('#', '').toUpperCase(), ecrit = (k, v) => /^COULEUR/.test(k) ? hex(v) : typeof v === 'boolean' ? String(v) : /^WIFI_(NOM|CODE)$/.test(k) ? `"${v}"` : String(v);
-export const CLES = ['BROCHE_LED', 'BROCHE_BOUTON', 'NOMBRE_LED', 'NOMBRE_RANGEES', 'ORDRE_COULEURS', 'EFFET', 'COULEUR_1', 'COULEUR_2', 'VITESSE', 'LUMINOSITE', 'COURANT_MAX_MA', 'SENS_INVERSE', 'ARRET_AUTO_HEURES', 'WIFI_ACTIF', 'WIFI_NOM', 'WIFI_CODE'];
+const hex = c => '0x' + String(c).replace('#', '').toUpperCase(), ecrit = (k, v) => k === 'PALETTE' ? `{ ${v.map(hex).join(', ')} }` : k === 'SUITE' ? `{ ${v.join(', ')} }` : k === 'COULEUR_FOND' ? hex(v) : typeof v === 'boolean' ? String(v) : /^WIFI_(NOM|CODE)$/.test(k) ? `"${v}"` : String(v);
+export const CLES = ['BROCHE_LED', 'BROCHE_BOUTON', 'NOMBRE_LED', 'NOMBRE_RANGEES', 'ORDRE_COULEURS', 'EFFET', 'SUITE', 'DUREE_SUITE', 'PALETTE', 'COULEURS_FONDUES', 'COULEUR_FOND', 'VITESSE', 'TAILLE_MOTIF', 'SYMETRIE', 'LUMINOSITE', 'COURANT_MAX_MA', 'SENS_INVERSE', 'ARRET_AUTO_HEURES', 'WIFI_ACTIF', 'WIFI_NOM', 'WIFI_CODE'];
 const ligne = k => new RegExp(`^([ \\t]*const[ \\t]+\\w+[ \\t]+${k}(?:\\[\\])?[ \\t]*=[ \\t]*)("[^"\\n]*"|[^;"\\n]*)(;)`, 'm');
 export const applique = (code, c) => CLES.reduce((t, k) => t.replace(ligne(k), (_, a, v, z) => a + ecrit(k, c[k]) + z), code);
 const LIT = {
   BROCHE_LED: v => /^\d+$/.test(v) && +v < 49 && { ledPin: +v }, BROCHE_BOUTON: v => /^-?\d+$/.test(v) && +v < 49 && { ledBtn: Math.max(-1, +v) },
   NOMBRE_LED: v => /^\d+$/.test(v) && +v > 0 && +v <= 1000 && { ledN: +v }, NOMBRE_RANGEES: v => /^\d+$/.test(v) && +v > 0 && +v <= 50 && { ledRang: +v },
   ORDRE_COULEURS: v => /^NEO_(GRB|RGB|BRG)$/.test(v) && { ledOrdre: v.slice(4) }, EFFET: v => /^\d+$/.test(v) && +v < EFFETS.length && { ledEff: +v },
-  COULEUR_1: v => /^0x[\da-f]{6}$/i.test(v) && { glowc: '#' + v.slice(2).toLowerCase() }, COULEUR_2: v => /^0x[\da-f]{6}$/i.test(v) && { glow2: '#' + v.slice(2).toLowerCase() },
+  SUITE: v => { const l = v.replace(/[{}\s]/g, '').replace(/,$/, ''); return /^\{.*\}$/.test(v) && /^\d+(,\d+){0,19}$/.test(l) && l.split(',').every(x => +x < EFFETS.length) && { ledSuite: l } }, DUREE_SUITE: v => /^\d+$/.test(v) && +v <= 3600 && (+v ? { ledDuree: +v } : { ledSuite: '' }),
+  PALETTE: v => { const l = v.replace(/[{}\s]/g, '').replace(/,$/, ''); return /^\{.*\}$/.test(v) && /^0x[\da-f]{6}(,0x[\da-f]{6}){0,7}$/i.test(l) && { ledPal: l.toLowerCase().replace(/0x/g, '#') } },
+  COULEURS_FONDUES: v => /^(true|false)$/.test(v) && { ledFondu: v === 'true' }, SYMETRIE: v => /^(true|false)$/.test(v) && { ledSym: v === 'true' }, COULEUR_FOND: v => /^0x[\da-f]{6}$/i.test(v) && { ledFond: '#' + v.slice(2).toLowerCase() },
+  TAILLE_MOTIF: v => /^\d+$/.test(v) && +v > 0 && +v <= 100 && { ledTaille: +v },
   VITESSE: v => /^\d+$/.test(v) && +v > 0 && +v <= 100 && { ledVit: +v }, LUMINOSITE: v => /^\d+$/.test(v) && +v > 0 && +v <= 100 && { ledLum: +v },
   COURANT_MAX_MA: v => /^\d+$/.test(v) && +v >= 100 && +v <= 1500 && { ledMa: +v }, SENS_INVERSE: v => /^(true|false)$/.test(v) && { ledInv: v === 'true' },
   ARRET_AUTO_HEURES: v => /^\d+$/.test(v) && +v <= 24 && { ledOff: +v }, WIFI_ACTIF: v => /^(true|false)$/.test(v) && { ledWifi: v === 'true' },
@@ -46,29 +59,12 @@ export function verifie(code) {
 }
 
 // --- animations, version aperçu ---
-const DPI = 6.2831853, fr = x => x - Math.floor(x), mel = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), fois = (a, k) => a.map(v => v * k);
-const teinte = h => { h = fr(h) * 6; const f = x => 255 * borne(Math.abs(((h + x) % 6) - 3) - 1, 0, 1); return [f(0), f(4), f(2)]; };
-export const hasard = a => { a = (Math.imul(a >>> 0, 374761393) + 668265263) >>> 0; a = Math.imul(a ^ (a >>> 13), 1274126177) >>> 0; a = (a ^ (a >>> 16)) >>> 0; return (a & 0xffff) / 65535; };
-const bruit = (g, x) => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f), a = hasard(g * 7919 + i), b = hasard(g * 7919 + i + 1); return a + (b - a) * k; };
 export const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-export function couleur(effet, x, n, t, a, b) {
-  const u = n > 1 ? x / (n - 1) : 0;
-  switch (effet) {
-    case 1: return mel(a, b, u);
-    case 2: return fois(a, .15 + .85 * Math.pow(.5 - .5 * Math.cos(t * 1.6), 1.5));
-    case 3: return mel(a, b, .5 + .5 * Math.sin(u * DPI * 1.5 - t * 1.5));
-    case 4: return teinte(u - t * .12);
-    case 5: return teinte(t * .06);
-    case 6: { const k = (x + 100000 - Math.floor(t * 6)) % 5; return k < 2 ? a : fois(b, .15); }
-    case 7: { const d = fr(t * .3) * (n * 1.4 + 6) - x; return d >= 0 ? mel(fois(b, .06), a, Math.exp(-d / (n * .1 + 1))) : fois(b, .06); }
-    case 8: return fois(a, .25 + .75 * Math.pow(.5 + .5 * Math.sin(t * (1 + 2 * hasard(x)) + DPI * hasard(x + 500)), 3));
-    case 9: { const k = bruit(Math.floor(x / 3), t * 5); return fois(mel(b, a, .4 + .6 * k), .5 + .5 * k); }
-    case 10: { const p = fr(t * .125) * 2; return p < 1 ? (u < p ? a : b) : (u < p - 1 ? b : a); }
-    case 11: { const p = fr(t * .2) * 2, q = (p < 1 ? p : 2 - p) * (n - 1), k = Math.max(0, 1 - Math.abs(x - q) / 3); return mel(fois(b, .1), a, k); }
-    case 12: { const p = t * 2.5 + hasard(x + 900), c = Math.floor(p), k = hasard(x * 131 + c) > .85 ? 1 - (p - c) : 0; return mel(fois(a, .4), [255, 255, 255], k); }
-    case 13: { const p = fr(t * .9), g = m => Math.exp(-(p - m) * (p - m) * 260), k = Math.min(1, g(.12) + .75 * g(.34)); return fois(a, .25 + .75 * k); }
-    default: return a;
-  }
+const place = (c, x, n) => { if (c.SENS_INVERSE) x = n - 1 - x; return c.SYMETRIE ? Math.min(x, n - 1 - x) : x; };
+// les couleurs des n colonnes ; avant et k : animation précédente et avancée du fondu entre deux animations
+export function images(c, effet, n, t, avant = effet, k = 1) {
+  prepare({ pal: c.PALETTE.map(rgb), fondu: c.COULEURS_FONDUES, motif: Math.pow(2, (c.TAILLE_MOTIF - 50) / 25), fond: rgb(c.COULEUR_FOND) }); const m = c.SYMETRIE ? Math.ceil(n / 2) : n;
+  return Array.from({ length: n }, (_, i) => { const x = place(c, i, n), a = animation(effet, x, m, t); if (k >= 1 || avant === effet) return a; const b = animation(avant, x, m, t); return a.map((v, j) => b[j] + (v - b[j]) * k); });
 }
 export const allure = v => Math.pow(2, (v - 50) / 20);
 
@@ -92,12 +88,17 @@ const int      NOMBRE_RANGEES    = ${v('NOMBRE_RANGEES')};         // ruban pos�
 const int      ORDRE_COULEURS    = ${v('ORDRE_COULEURS')};   // NEO_RGB si le rouge et le vert sont inversés
 
 const int      EFFET             = ${v('EFFET')};         // voir la liste plus bas
-const uint32_t COULEUR_1         = ${v('COULEUR_1')};
-const uint32_t COULEUR_2         = ${v('COULEUR_2')};
+const int      SUITE[]           = ${v('SUITE')};  // animations à enchaîner
+const int      DUREE_SUITE       = ${v('DUREE_SUITE')};         // secondes pour chacune, 0 : pas d'enchaînement
+const uint32_t PALETTE[]         = ${v('PALETTE')};  // 1 à 8 couleurs
+const bool     COULEURS_FONDUES  = ${v('COULEURS_FONDUES')};      // false : couleurs nettes
+const uint32_t COULEUR_FOND      = ${v('COULEUR_FOND')};  // entre les motifs, 0x000000 : éteint
 const int      VITESSE           = ${v('VITESSE')};        // 1 à 100
+const int      TAILLE_MOTIF      = ${v('TAILLE_MOTIF')};        // 1 à 100
 const int      LUMINOSITE        = ${v('LUMINOSITE')};        // 1 à 100 %
 const int      COURANT_MAX_MA    = ${v('COURANT_MAX_MA')};       // limite du ruban, garde 500 dans un boîtier en PLA
 
+const bool     SYMETRIE          = ${v('SYMETRIE')};     // part du centre, comme un miroir
 const bool     SENS_INVERSE      = ${v('SENS_INVERSE')};
 const int      ARRET_AUTO_HEURES = ${v('ARRET_AUTO_HEURES')};         // 0 : reste allumé
 
@@ -112,6 +113,9 @@ ${EFFETS.map((e, i) => `//  ${String(i).padStart(2)} ${e[0]}`).join('\n')}
 const int NOMBRE_EFFETS = ${EFFETS.length};
 const int COLONNES = (NOMBRE_LED + NOMBRE_RANGEES - 1) / NOMBRE_RANGEES;
 static_assert(NOMBRE_LED > 0 && NOMBRE_RANGEES > 0, "Il faut au moins une LED et une rangee");
+const int TAILLE_SUITE = sizeof(SUITE) / sizeof(SUITE[0]);
+const int MAX_COULEURS = 8;
+static_assert(sizeof(PALETTE) / sizeof(PALETTE[0]) <= MAX_COULEURS, "8 couleurs au maximum");
 static_assert(!WIFI_ACTIF || sizeof(WIFI_CODE) > 8, "WIFI_CODE doit avoir au moins 8 caracteres");
 
 Adafruit_NeoPixel ruban(NOMBRE_LED, BROCHE_LED, ORDRE_COULEURS + NEO_KHZ800);
@@ -120,26 +124,38 @@ WebServer serveur(80);
 
 // Ce que le bouton et le téléphone peuvent changer
 bool allume = true;
-int effet = EFFET, vitesse = VITESSE, luminosite = LUMINOSITE;
-uint32_t couleur1 = COULEUR_1, couleur2 = COULEUR_2;
+bool enchaine = DUREE_SUITE > 0 && TAILLE_SUITE > 1;
+bool fondu = COULEURS_FONDUES;
+int effet = EFFET, vitesse = VITESSE, luminosite = LUMINOSITE, taille = TAILLE_MOTIF;
+uint32_t couleurs[MAX_COULEURS];
+int nb = 0;  // nombre de couleurs
 
 uint8_t tampon[NOMBRE_LED][3];
 float temps = 0;
-unsigned long derniereImage = 0, derniereAction = 0, aSauver = 0;
+unsigned long derniereImage = 0, derniereAction = 0, aSauver = 0, debutEffet = 0;
+int effetAvant = EFFET, effetVu = EFFET, rangSuite = 0;
 
 // ---------- Couleurs ----------
 struct Teinte { float r, v, b; };
 const float DEUX_PI = 6.2831853f;
+const Teinte BLANC = { 255.0f, 255.0f, 255.0f };
+Teinte pal[MAX_COULEURS], fond;
+float motif = 1.0f;
 
 float fraction(float x) { return x - floorf(x); }
 Teinte depuis(uint32_t c) { return { (float)((c >> 16) & 255), (float)((c >> 8) & 255), (float)(c & 255) }; }
 Teinte melange(Teinte a, Teinte b, float k) { return { a.r + (b.r - a.r) * k, a.v + (b.v - a.v) * k, a.b + (b.b - a.b) * k }; }
 Teinte fois(Teinte a, float k) { return { a.r * k, a.v * k, a.b * k }; }
 
-float canal(float h) {
-  float k = fabsf(fmodf(h, 6.0f) - 3.0f) - 1.0f;
-  return 255.0f * constrain(k, 0.0f, 1.0f);
-}
+Teinte plus(Teinte a, Teinte b) { return { fminf(255.0f, a.r + b.r), fminf(255.0f, a.v + b.v), fminf(255.0f, a.b + b.b) }; }
+
+float borne(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
+int plusPetit(int a, int b) { return a < b ? a : b; }
+int reste(int a, int b) { return ((a % b) + b) % b; }
+int quotient(int a, int b) { return (a - reste(a, b)) / b; }
+int largeur(float x) { return x < 1.5f ? 1 : (int)floorf(x + 0.5f); }
+
+float canal(float h) { return 255.0f * borne(fabsf(fmodf(h, 6.0f) - 3.0f) - 1.0f); }
 Teinte arcEnCiel(float h) {
   h = fraction(h) * 6.0f;
   return { canal(h), canal(h + 4.0f), canal(h + 2.0f) };
@@ -149,7 +165,7 @@ float hasard(uint32_t a) {
   a = a * 374761393u + 668265263u;
   a = (a ^ (a >> 13)) * 1274126177u;
   a = a ^ (a >> 16);
-  return (a & 0xFFFF) / 65535.0f;
+  return (a & 0xFFFF) / 65536.0f;
 }
 float bruit(int graine, float x) {
   int i = (int)floorf(x);
@@ -159,73 +175,33 @@ float bruit(int graine, float x) {
 }
 
 // ---------- Animations ----------
-// x : colonne de la LED, n : nombre de colonnes, t : temps en secondes
-Teinte animation(int numero, int x, int n, float t, Teinte a, Teinte b) {
-  float u = n > 1 ? (float)x / (n - 1) : 0.0f;
-  switch (numero) {
-    case 1:  // Dégradé
-      return melange(a, b, u);
-    case 2:  // Respiration
-      return fois(a, 0.15f + 0.85f * powf(0.5f - 0.5f * cosf(t * 1.6f), 1.5f));
-    case 3:  // Vague
-      return melange(a, b, 0.5f + 0.5f * sinf(u * DEUX_PI * 1.5f - t * 1.5f));
-    case 4:  // Arc-en-ciel
-      return arcEnCiel(u - t * 0.12f);
-    case 5:  // Couleurs qui changent
-      return arcEnCiel(t * 0.06f);
-    case 6: {  // Chenillard
-      int k = (x + 100000 - (int)floorf(t * 6.0f)) % 5;
-      return k < 2 ? a : fois(b, 0.15f);
-    }
-    case 7: {  // Comète
-      float d = fraction(t * 0.3f) * (n * 1.4f + 6.0f) - x;
-      Teinte fond = fois(b, 0.06f);
-      return d >= 0 ? melange(fond, a, expf(-d / (n * 0.1f + 1.0f))) : fond;
-    }
-    case 8:  // Scintillement
-      return fois(a, 0.25f + 0.75f * powf(0.5f + 0.5f * sinf(t * (1.0f + 2.0f * hasard(x)) + DEUX_PI * hasard(x + 500)), 3.0f));
-    case 9: {  // Bougie
-      float k = bruit(x / 3, t * 5.0f);
-      return fois(melange(b, a, 0.4f + 0.6f * k), 0.5f + 0.5f * k);
-    }
-    case 10: {  // Remplissage
-      float p = fraction(t * 0.125f) * 2.0f;
-      if (p < 1.0f) return u < p ? a : b;
-      return u < p - 1.0f ? b : a;
-    }
-    case 11: {  // Aller-retour
-      float p = fraction(t * 0.2f) * 2.0f, q = (p < 1.0f ? p : 2.0f - p) * (n - 1);
-      return melange(fois(b, 0.1f), a, fmaxf(0.0f, 1.0f - fabsf(x - q) / 3.0f));
-    }
-    case 12: {  // Étincelles
-      float p = t * 2.5f + hasard(x + 900);
-      int coup = (int)floorf(p);
-      float k = hasard(x * 131 + coup) > 0.85f ? 1.0f - (p - coup) : 0.0f;
-      return melange(fois(a, 0.4f), { 255.0f, 255.0f, 255.0f }, k);
-    }
-    case 13: {  // Cœur qui bat
-      float p = fraction(t * 0.9f), c = p - 0.12f, d = p - 0.34f;
-      float k = fminf(1.0f, expf(-c * c * 260.0f) + 0.75f * expf(-d * d * 260.0f));
-      return fois(a, 0.25f + 0.75f * k);
-    }
-    default:  // Fixe
-      return a;
-  }
-}
-
+${CPP}
 // Le ruban fait des allers-retours : on retrouve la colonne de chaque LED
 int colonne(int i) {
   int rangee = i / COLONNES, x = i % COLONNES;
   if (rangee % 2) x = COLONNES - 1 - x;
-  return SENS_INVERSE ? COLONNES - 1 - x : x;
+  if (SENS_INVERSE) x = COLONNES - 1 - x;
+  return SYMETRIE ? plusPetit(x, COLONNES - 1 - x) : x;
 }
 
 // ---------- Ruban ----------
 void dessine() {
   float force = allume ? luminosite / 100.0f : 0.0f, somme = 0;
-  Teinte a = depuis(couleur1), b = depuis(couleur2);
+  for (int i = 0; i < nb; i++) pal[i] = depuis(couleurs[i]);
+  fond = depuis(COULEUR_FOND);
+  motif = powf(2.0f, (taille - 50) / 25.0f);
+  const int n = SYMETRIE ? (COLONNES + 1) / 2 : COLONNES;
+
+  // Fondu de 0,8 seconde quand l'animation change
+  if (effet != effetVu) {
+    effetAvant = effetVu;
+    effetVu = effet;
+    debutEffet = millis();
+  }
+  float passage = (millis() - debutEffet) / 800.0f;
   for (int i = 0; i < NOMBRE_LED; i++) {
-    Teinte c = animation(effet, colonne(i), COLONNES, temps, a, b);
+    Teinte c = animation(effet, colonne(i), n, temps);
+    if (passage < 1.0f) c = melange(animation(effetAvant, colonne(i), n, temps), c, passage);
     tampon[i][0] = Adafruit_NeoPixel::gamma8((uint8_t)constrain(c.r, 0.0f, 255.0f)) * force;
     tampon[i][1] = Adafruit_NeoPixel::gamma8((uint8_t)constrain(c.v, 0.0f, 255.0f)) * force;
     tampon[i][2] = Adafruit_NeoPixel::gamma8((uint8_t)constrain(c.b, 0.0f, 255.0f)) * force;
@@ -249,22 +225,35 @@ void sauve() {
   memoire.putInt("effet", effet);
   memoire.putInt("vitesse", vitesse);
   memoire.putInt("lumiere", luminosite);
-  memoire.putUInt("c1", couleur1);
-  memoire.putUInt("c2", couleur2);
+  memoire.putInt("taille", taille);
+  memoire.putBool("fondu", fondu);
+  memoire.putBool("suite", enchaine);
+  memoire.putBytes("couleurs", couleurs, nb * sizeof(uint32_t));
 }
 void relit() {
+  nb = sizeof(PALETTE) / sizeof(PALETTE[0]);
+  for (int i = 0; i < nb; i++) couleurs[i] = PALETTE[i];
   if (memoire.getString("version", "") != VERSION) return;
   allume = memoire.getBool("allume", true);
   effet = constrain(memoire.getInt("effet", EFFET), 0, NOMBRE_EFFETS - 1);
   vitesse = constrain(memoire.getInt("vitesse", VITESSE), 1, 100);
   luminosite = constrain(memoire.getInt("lumiere", LUMINOSITE), 1, 100);
-  couleur1 = memoire.getUInt("c1", COULEUR_1);
-  couleur2 = memoire.getUInt("c2", COULEUR_2);
+  taille = constrain(memoire.getInt("taille", TAILLE_MOTIF), 1, 100);
+  fondu = memoire.getBool("fondu", COULEURS_FONDUES);
+  enchaine = memoire.getBool("suite", enchaine) && TAILLE_SUITE > 1;
+  size_t lu = memoire.getBytes("couleurs", couleurs, sizeof(couleurs)) / sizeof(uint32_t);
+  if (lu > 0) nb = lu;
 }
 void change() {  // appelé après chaque choix, l'écriture attend 3 secondes de calme
   derniereAction = millis();
   aSauver = derniereAction + 3000;
   if (!aSauver) aSauver = 1;
+}
+
+// ---------- Suite d'animations ----------
+void avance() {  // passe à l'animation suivante de la suite
+  rangSuite = (rangSuite + 1) % TAILLE_SUITE;
+  effet = SUITE[rangSuite];
 }
 
 // ---------- Bouton : appui court = effet suivant, appui long = marche / arrêt ----------
@@ -282,8 +271,9 @@ void lisBouton() {
     fait = true;
     change();
   } else if (!appui && avant && !fait && duree > 30) {
-    if (allume) effet = (effet + 1) % NOMBRE_EFFETS;
-    else allume = true;
+    if (!allume) allume = true;
+    else if (enchaine) avance();
+    else effet = (effet + 1) % NOMBRE_EFFETS;
     change();
   }
   avant = appui;
@@ -291,16 +281,19 @@ void lisBouton() {
 
 // ---------- Page pour le téléphone ----------
 const char PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enseigne</title>
-<style>body{margin:0;padding:24px 20px;font:18px system-ui;background:#1d1512;color:#f7ebe2;display:grid;gap:20px;max-width:460px;margin:auto}h1{margin:0;font-size:26px}button,select,input{font:inherit;width:100%;box-sizing:border-box}button,select{min-height:54px;border:0;border-radius:12px;padding:0 14px;background:#33271f;color:inherit}button.on{background:#ffe2a8;color:#1d1512;font-weight:600}label{display:grid;gap:8px}input[type=range]{height:36px;accent-color:#ffe2a8}input[type=color]{height:54px;border:0;border-radius:12px;padding:4px;background:#33271f}.d{display:grid;grid-template-columns:1fr 1fr;gap:12px}</style>
-<h1 id="n"></h1><button id="on"></button><label>Animation<select id="e"></select></label>
-<label>Luminosité<input type="range" id="l" min="1" max="100"></label><label>Vitesse<input type="range" id="v" min="1" max="100"></label>
-<div class="d"><label>Couleur 1<input type="color" id="a"></label><label>Couleur 2<input type="color" id="b"></label></div>
+<style>body{margin:0;padding:24px 20px;font:18px system-ui;background:#1d1512;color:#f7ebe2;display:grid;gap:20px;max-width:460px;margin:auto}h1{margin:0;font-size:26px}button,select,input{font:inherit;width:100%;box-sizing:border-box}button,select{min-height:54px;border:0;border-radius:12px;padding:0 14px;background:#33271f;color:inherit}button.on{background:#ffe2a8;color:#1d1512;font-weight:600}label{display:grid;gap:8px}input[type=range]{height:36px;accent-color:#ffe2a8}input[type=color]{height:54px;border:0;border-radius:12px;padding:4px;background:#33271f}.d{display:grid;grid-template-columns:1fr 1fr;gap:12px}#c{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}[hidden]{display:none!important}</style>
+<h1 id="n"></h1><button id="on"></button><button id="s">Enchaîner les animations</button><label>Animation<select id="e"></select></label>
+<div><p style="margin:0 0 8px">Couleurs</p><div id="c"></div></div><div class="d"><button id="p">Ajouter</button><button id="r">Retirer</button></div><button id="f">Couleurs fondues</button>
+<label>Luminosité<input type="range" id="l" min="1" max="100"></label><label>Vitesse<input type="range" id="v" min="1" max="100"></label><label>Taille du motif<input type="range" id="m" min="1" max="100"></label>
 <script>
-const $=i=>document.getElementById(i),E=${JSON.stringify(EFFETS.map(e => e[0]))};let on=1,w=0,q={};
+const $=i=>document.getElementById(i),E=${JSON.stringify(EFFETS.map(e => e[0]))};let d={c:[]},w=0,q={};
 E.forEach((n,i)=>$('e').add(new Option(n,i)));
-const vue=d=>{on=d.on;$('n').textContent=d.n;for(const k of'elvab')$(k).value=d[k];$('on').textContent=on?'Éteindre':'Allumer';$('on').className=on?'on':''};
+const vue=x=>{d=x;$('n').textContent=d.n;for(const k of'elvm')$(k).value=d[k];$('on').textContent=d.on?'Éteindre':'Allumer';for(const k of['on','s','f'])$(k).className=d[k]?'on':'';$('s').hidden=!d.q;$('p').disabled=d.c.length>7;$('r').disabled=d.c.length<2;
+if($('c').children.length!=d.c.length)$('c').replaceChildren(...d.c.map(()=>{const i=document.createElement('input');i.type='color';i.oninput=couleurs;return i}));[...$('c').children].forEach((i,k)=>{if(i!=document.activeElement)i.value=d.c[k]})};
 const envoie=(k,x)=>{q[k]=x;clearTimeout(w);w=setTimeout(()=>{const p=new URLSearchParams(q);q={};fetch('/regle?'+p).then(r=>r.json()).then(vue)},120)};
-for(const k of'elvab')$(k).oninput=()=>envoie(k,$(k).value);$('on').onclick=()=>envoie('on',on?0:1);
+const liste=l=>envoie('c',l.map(x=>x.slice(1)).join('-')),couleurs=()=>liste([...$('c').children].map(i=>i.value));
+for(const k of'elvm')$(k).oninput=()=>envoie(k,$(k).value);for(const k of['on','s','f'])$(k).onclick=()=>envoie(k,d[k]?0:1);
+$('p').onclick=()=>liste([...d.c,'#ffffff']);$('r').onclick=()=>liste(d.c.slice(0,-1));
 fetch('/etat').then(r=>r.json()).then(vue)
 </script></html>)HTML";
 
@@ -311,20 +304,27 @@ String texteCouleur(uint32_t c) {
 }
 void envoieEtat() {
   String j = String("{\\"n\\":\\"") + WIFI_NOM + "\\",\\"on\\":" + (allume ? "1" : "0") + ",\\"e\\":" + effet + ",\\"l\\":" + luminosite + ",\\"v\\":" + vitesse
-             + ",\\"a\\":\\"" + texteCouleur(couleur1) + "\\",\\"b\\":\\"" + texteCouleur(couleur2) + "\\"}";
-  serveur.send(200, "application/json", j);
+             + ",\\"m\\":" + taille + ",\\"f\\":" + (fondu ? "1" : "0") + ",\\"s\\":" + (enchaine ? "1" : "0") + ",\\"q\\":" + (TAILLE_SUITE > 1 ? "1" : "0") + ",\\"c\\":[";
+  for (int i = 0; i < nb; i++) j += String(i ? "," : "") + "\\"" + texteCouleur(couleurs[i]) + "\\"";
+  serveur.send(200, "application/json", j + "]}");
 }
-uint32_t lisCouleur(const char* nom, uint32_t sinon) {
-  String t = serveur.arg(nom);
-  return t.length() == 7 && t[0] == '#' ? strtoul(t.c_str() + 1, nullptr, 16) : sinon;
+void lisCouleurs(const String& t) {  // « ff0000-00ff00 »
+  int n = 0;
+  for (unsigned int i = 0; i + 6 <= t.length() && n < MAX_COULEURS; i += 7) couleurs[n++] = strtoul(t.substring(i, i + 6).c_str(), nullptr, 16);
+  if (n > 0) nb = n;
 }
 void regle() {
   if (serveur.hasArg("on")) allume = serveur.arg("on") == "1";
-  if (serveur.hasArg("e")) effet = constrain((int)serveur.arg("e").toInt(), 0, NOMBRE_EFFETS - 1);
+  if (serveur.hasArg("s")) enchaine = serveur.arg("s") == "1" && TAILLE_SUITE > 1;
+  if (serveur.hasArg("e")) {
+    effet = constrain((int)serveur.arg("e").toInt(), 0, NOMBRE_EFFETS - 1);
+    enchaine = false;
+  }
   if (serveur.hasArg("l")) luminosite = constrain((int)serveur.arg("l").toInt(), 1, 100);
   if (serveur.hasArg("v")) vitesse = constrain((int)serveur.arg("v").toInt(), 1, 100);
-  couleur1 = lisCouleur("a", couleur1);
-  couleur2 = lisCouleur("b", couleur2);
+  if (serveur.hasArg("m")) taille = constrain((int)serveur.arg("m").toInt(), 1, 100);
+  if (serveur.hasArg("f")) fondu = serveur.arg("f") == "1";
+  if (serveur.hasArg("c")) lisCouleurs(serveur.arg("c"));
   change();
   envoieEtat();
 }
@@ -361,6 +361,16 @@ void loop() {
 
   unsigned long t = millis();
   if (ARRET_AUTO_HEURES > 0 && allume && t - derniereAction > ARRET_AUTO_HEURES * 3600000UL) allume = false;
+  static unsigned long debutSuite = 0;
+  static int effetSuite = -1;
+  if (effet != effetSuite) {  // le compte repart à chaque changement
+    effetSuite = effet;
+    debutSuite = t;
+  }
+  if (enchaine && allume && DUREE_SUITE > 0 && t - debutSuite >= DUREE_SUITE * 1000UL) {
+    debutSuite = t;
+    avance();
+  }
   if (aSauver && (long)(t - aSauver) > 0) {
     aSauver = 0;
     sauve();

@@ -3,7 +3,7 @@ import { TARIFS, ETSY, calcul } from './prix.js';
 import V2D from './vignettes.js';
 import { demande } from './moteur.js';
 import { apercu } from './vue3d.js';
-import { CARTES, EFFETS, config, gabarit, applique, lis, verifie, couleur, allure, rgb, schema, materiel } from './led.js';
+import { CARTES, EFFETS, FAMILLES, PALETTES, AMBIANCES, config, gabarit, applique, lis, verifie, images, allure, schema, materiel } from './led.js';
 
 const $ = i => document.getElementById(i), $$ = q => document.querySelectorAll(q), fr = (v, n = 2) => String(+v.toFixed(n)).replace('.', ','), eur = v => v.toFixed(2).replace('.', ',') + ' €';
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -56,7 +56,7 @@ function build() {
   clic('mode', change); clic('cats', k => { cat = k; $('find').value = ''; polices(); }); $('find').oninput = polices;
   clic('style', v => { if (v === 'contour' && s.spacing === 0) s.spacing = 8; else if (v === 'plein' && s.spacing === 8) s.spacing = 0; s.style = v; tout(); });
   for (const id of ['shape', 'symbol', 'symPos', 'decor']) clic(id, v => { s[id] = v; update(); });
-  for (const id of ['light', 'anim']) clic(id, v => { s[id] = v; s.ledEff = -1; peins(); });
+  clic('light', v => { s.light = v; s.ledPal = ''; peins(); }); clic('anim', v => { s.anim = v; s.ledEff = -1; s.ledSuite = ''; peins(); });
   clic('layout', v => { s.layout = v; labels(); save(); });
   $('fonts').onclick = e => { const b = e.target.closest('button'); if (b) { s.font = b.dataset.f; update(); } };
   $('name').oninput = e => { s.name = e.target.value; update(); }; $('name').onfocus = e => { if (e.target.value === 'Nathan') e.target.select(); };
@@ -66,9 +66,9 @@ function build() {
   $('reset').onclick = () => { const o = mode === 'logo' ? LOGO : DEF; for (const r of [...SLIDERS.taille, ...SLIDERS.avance]) s[r[0]] = o[r[0]]; s.base = s.vents = true; tout(); toast('Réglages d\'origine remis.'); };
   for (const [id, l] of [['glowc', GLOW], ['glow2', GLOW], ['bodyc', BODY]]) {
     $(id).innerHTML = l.map(([c, n]) => `<button data-s="${c}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('') + `<input type="color" id="i-${id}" aria-label="Autre couleur" title="Autre couleur">`;
-    clic(id, c => { s[id] = c; peins(); }); $('i-' + id).oninput = e => { s[id] = e.target.value; peins(); };
+    const pose = c => { s[id] = c; if (id !== 'bodyc') s.ledPal = ''; peins(); }; clic(id, pose); $('i-' + id).oninput = e => pose(e.target.value);
   }
-  const porte = m => { for (const k of LOOK) s[k] = k in m ? m[k] : DEF[k]; s.ledEff = -1; cat = catOf(s.font); polices(); tout(); };
+  const porte = m => { for (const k of LOOK) s[k] = k in m ? m[k] : DEF[k]; s.ledEff = -1; s.ledPal = s.ledSuite = ''; cat = catOf(s.font); polices(); tout(); };
   clic('models', k => porte(MODELS.find(m => m[0] === k)[1])); $('lucky').onclick = () => porte(hasard());
   $('undo').onclick = () => saute(-1); $('redo').onclick = () => saute(1);
   addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) && document.activeElement.type !== 'range') return; const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); saute(k === 'y' || e.shiftKey ? 1 : -1); } });
@@ -230,15 +230,24 @@ async function exporter() {
 }
 
 // --- code de la lumière ---
-const REG = [['ledVit', 'Vitesse', 1, 100, 1, '%'], ['ledLum', 'Luminosité', 5, 100, 1, '%'], ['ledMa', 'Courant maximum du ruban', 100, 1500, 50, 'mA', ' ']];
-let codeVu = '', bandeRaf = 0, ledT = 0, ledAvant = 0;
+const DUREE = ['ledDuree', 'Durée de chaque animation', 5, 120, 5, 's'], REG = [['ledVit', 'Vitesse', 1, 100, 1, '%'], ['ledTaille', 'Taille du motif', 1, 100, 1, '%'], ['ledLum', 'Luminosité', 5, 100, 1, '%'], ['ledMa', 'Courant maximum du ruban', 100, 1500, 50, 'mA', ' ']];
+let famLed = '', multi = false, passe = null, suiteT = 0, codeVu = '', bandeRaf = 0, ledT = 0, ledAvant = 0;
 const cfg = () => config(s, D ? Math.max(.1, Math.ceil(D.area / 2500) / 10) : 0, D?.width);
 const programme = c => s.ledSrc ? applique(s.ledSrc, c) : gabarit(c);
 function lumiere() {
   $('r-led').innerHTML = REG.map(row).join(''); const ok = v => { Object.assign(s, v); peins(); }, clic = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) f(b.dataset.s); });
   for (const r of REG) $('i-' + r[0]).oninput = e => ok({ [r[0]]: +e.target.value });
-  $('ledEff').innerHTML = EFFETS.map((e, i) => `<button data-s="${i}">${e[0]}</button>`).join(''); clic('ledEff', v => ok({ ledEff: +v }));
-  for (const k of ['glowc', 'glow2']) $('l-' + k).oninput = e => ok({ [k]: e.target.value });
+  $('r-suite').innerHTML = row(DUREE); $('i-ledDuree').oninput = e => ok({ ledDuree: +e.target.value });
+  const degrade = p => { const l = p.split(','); return `linear-gradient(90deg,${l.map((c, i) => `${c} ${i / l.length * 100}% ${(i + 1) / l.length * 100}%`).join()})`; };
+  $('ambi').innerHTML = AMBIANCES.map((a, i) => `<button data-s="${i}"><i style="background:${degrade(a.ledPal)}"></i>${a.nom}</button>`).join(''); clic('ambi', i => { const { nom, ledPal, ...a } = AMBIANCES[i]; multi = false; Object.assign(s, a, { ledSuite: '' }); couleurs(ledPal); famLed = ''; });
+  $('palettes').innerHTML = PALETTES.map(([n, p]) => `<button data-s="${p}"><i style="background:${degrade(p)}"></i>${n}</button>`).join(''); clic('palettes', p => couleurs(p));
+  $('ledluck').onclick = () => { const un = a => a[Math.floor(Math.random() * a.length)]; multi = false; famLed = ''; Object.assign(s, { ledSuite: '', ledEff: 1 + Math.floor(Math.random() * (EFFETS.length - 1)), ledVit: 35 + Math.floor(Math.random() * 35), ledTaille: 30 + Math.floor(Math.random() * 45), ledFondu: Math.random() < .75, ledSym: Math.random() < .25, ledFond: '#000000' }); couleurs(un(PALETTES)[1]); };
+  $('ledFam').innerHTML = [...Object.keys(FAMILLES), 'Toutes'].map(f => `<button data-s="${f}">${f}</button>`).join(''); clic('ledFam', f => { famLed = f; led(); });
+  clic('ledEff', v => { if (!multi) return ok({ ledEff: +v, ledSuite: '' }); let l = s.ledSuite.split(',').filter(Boolean); l = l.includes(v) ? l.filter(x => x !== v) : l.length < 20 ? [...l, v] : l; ok({ ledSuite: l.join(), ledEff: l.length ? +l[0] : -1 }); });
+  $('ledMulti').onchange = e => { const c = cfg(); multi = e.target.checked; ok({ ledEff: c.EFFET, ledSuite: multi ? String(c.EFFET) : '' }); };
+  $('pal').onclick = e => { const b = e.target.closest('button'); if (!b) return; const l = [...cfg().PALETTE]; b.dataset.i ? l.splice(+b.dataset.i, 1) : l.push(['#ff4fa0', '#ffe000', '#00d040', '#00a0ff', '#d000ff', '#ff3c00', '#ffffff', '#ffe2a8'].find(c => !l.includes(c)) || '#ffffff'); couleurs(l.join()); };
+  $('pal').oninput = e => { const l = [...cfg().PALETTE]; l[+e.target.dataset.i] = e.target.value; couleurs(l.join()); };
+  clic('ledFondu', v => ok({ ledFondu: v === '1' })); $('ledFond').oninput = e => ok({ ledFond: e.target.value }); $('ledSym').onchange = e => ok({ ledSym: e.target.checked });
   $('ledCarte').innerHTML = Object.entries(CARTES).map(([k, c]) => `<option value="${k}">${c.nom}</option>`).join('');
   $('ledCarte').onchange = e => { const c = CARTES[e.target.value]; ok({ ledCarte: e.target.value, ledPin: c.led, ledBtn: s.ledBtn < 0 ? -1 : c.bouton }); };
   $('ledPin').onchange = e => { const v = +e.target.value; ok({ ledPin: v, ...(v === s.ledBtn ? { ledBtn: s.ledPin } : {}) }); }; $('ledBtn').onchange = e => { const v = +e.target.value; ok({ ledBtn: v }); };
@@ -253,24 +262,33 @@ function lumiere() {
   const cale = () => { $('color').style.transform = `translate(${-src.scrollLeft}px,${-src.scrollTop}px)`; $('nums').style.transform = `translateY(${-src.scrollTop}px)`; }; src.onscroll = cale;
   src.oninput = () => { codeVu = src.value; colorie(codeVu); clearTimeout(ct); ct = setTimeout(relis, 350); }; src.onblur = () => { clearTimeout(ct); relis(); led(); };
   src.onkeydown = e => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); src.setRangeText('  ', src.selectionStart, src.selectionEnd, 'end'); src.oninput(); } };
-  const relis = () => { if (codeVu === programme(cfg())) return etatCode(codeVu); const { set } = lis(codeVu, cfg()); Object.assign(s, set); s.ledSrc = ''; const c = cfg(); if (gabarit(c) !== codeVu) s.ledSrc = codeVu; peins(); };
+  const relis = () => { if (codeVu === programme(cfg())) return etatCode(codeVu); const { set } = lis(codeVu, cfg()); if (set.ledPal) couleursDe(set.ledPal); Object.assign(s, set); if ('ledSuite' in set) multi = set.ledSuite.includes(','); s.ledSrc = ''; const c = cfg(); if (gabarit(c) !== applique(codeVu, c)) s.ledSrc = codeVu; peins(); };
   $('codeback').onclick = () => { s.ledSrc = ''; peins(); toast('Programme d\'origine remis, avec tes réglages.'); };
   $('ino').onclick = () => enregistre(`${fichier().replace(/^[^A-Za-z0-9]+/, '') || 'enseigne'}_led.ino`, programme(cfg()), m => $('inomsg').textContent = m);
   $('codecopy').onclick = async () => { try { await navigator.clipboard.writeText(programme(cfg())); toast('Code copié.'); } catch { src.focus(); src.select(); toast('Le code est sélectionné, copie-le.'); } };
 }
+// la palette sert aussi à l'aperçu des autres étapes
+function couleursDe(p) { const l = p.split(','); s.ledPal = p; s.glowc = l[0]; s.glow2 = l[1] || s.glow2; s.light = p === PALETTES[0][1] ? 'rgb' : l.length > 1 ? 'grad' : 'uni'; }
+function couleurs(p) { couleursDe(p); peins(); }
 const MOTS = /(\/\/.*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(#\w+)|\b(const|int|bool|char|float|void|return|if|else|for|switch|case|default|struct|static|unsigned|long|true|false|uint8_t|uint32_t|String|static_assert)\b|\b(0x[\da-fA-F]+|\d[\d.]*(?:f|u|UL)?)\b/g;
 function colorie(t) { // le HTML embarqué reste sans couleur
   const e = x => x.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), peint = x => { let o = '', i = 0; for (const m of x.matchAll(MOTS)) { o += e(x.slice(i, m.index)) + `<i class="k${[1, 2, 3, 4, 5].find(k => m[k] !== undefined)}">${e(m[0])}</i>`; i = m.index + m[0].length; } return o + e(x.slice(i)); };
   const [a, ...z] = t.split('R"HTML('), q = z.join('R"HTML('), j = q.indexOf(')HTML"');
   $('color').innerHTML = (z.length && j >= 0 ? peint(a) + 'R"HTML(' + e(q.slice(0, j)) + ')HTML"' + peint(q.slice(j + 6)) : peint(t)) + '\n'; $('nums').textContent = Array.from({ length: t.split('\n').length }, (_, i) => i + 1).join('\n');
 }
-function etatCode(t) { const { bad } = lis(t, cfg()), v = verifie(t) || (bad.length ? `Valeur absente ou hors limites : ${bad.join(', ')}. Les boutons ne la suivent plus.` : ''); $('codemsg').textContent = v || (s.ledSrc ? 'Programme modifié à la main. Les réglages du haut continuent de s\'y écrire. L\'IDE Arduino fera la vérification complète.' : ''); $('codemsg').classList.toggle('bad', !!v); }
+function etatCode(t) { const { bad } = lis(t, cfg()), v = verifie(t) || (s.ledSrc && !/PALETTE\[\]/.test(t) ? 'Ce programme vient d\'une version précédente de l\'atelier. Touche « Effacer mes modifications » pour profiter des nouvelles animations.' : bad.length ? `Valeur absente ou hors limites : ${bad.join(', ')}. Les boutons ne la suivent plus.` : ''); $('codemsg').textContent = v || (s.ledSrc ? 'Programme modifié à la main. Les réglages du haut continuent de s\'y écrire. L\'IDE Arduino fera la vérification complète.' : ''); $('codemsg').classList.toggle('bad', !!v); }
 const mets = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v; };
 function led() { // remet toute l'étape à jour
   const ici = step === 'code'; V?.bande(ici ? bande3d : null); if (!ici) { cancelAnimationFrame(bandeRaf); bandeRaf = 0; return; }
-  const c = cfg(), k = CARTES[c.carte], [, nc, bouge] = EFFETS[c.EFFET], usb = s.ledAlim === 'usb';
-  press($('ledEff'), b => +b.dataset.s === c.EFFET); $('lc1').hidden = nc < 1; $('lc2').hidden = nc < 2; $('ledcol').hidden = !nc; for (const x of ['glowc', 'glow2']) $('l-' + x).value = s[x];
-  $('i-ledMa').max = usb ? 500 : 1500; for (const r of REG) { $('i-' + r[0]).value = s[r[0]]; $('o-' + r[0]).textContent = `${s[r[0]]} ${r[5]}`; } document.querySelector('[data-k=ledVit]').hidden = !bouge;
+  const c = cfg(), k = CARTES[c.carte], liste = c.DUREE_SUITE ? c.SUITE : [c.EFFET], nc = Math.max(...liste.map(e => EFFETS[e][1])), bouge = liste.some(e => EFFETS[e][2]), usb = s.ledAlim === 'usb';
+  if (s.ledSuite.includes(',')) multi = true; else if (!s.ledSuite) multi = false; const suite = multi ? s.ledSuite.split(',').filter(Boolean).map(Number) : [c.EFFET];
+  if (!famLed || famLed !== 'Toutes' && !FAMILLES[famLed]) famLed = Object.keys(FAMILLES).find(f => FAMILLES[f].includes(c.EFFET)); press($('ledFam'), b => b.dataset.s === famLed);
+  const ids = famLed === 'Toutes' ? EFFETS.map((_, i) => i) : FAMILLES[famLed], cle = `${ids}|${suite}|${multi}`; if ($('ledEff').dataset.c !== cle) { $('ledEff').dataset.c = cle; const f = document.activeElement?.closest?.('#ledEff') && document.activeElement.dataset.s; $('ledEff').innerHTML = ids.map(i => `<button data-s="${i}" aria-pressed="${suite.includes(i)}">${multi && suite.includes(i) ? `<b>${suite.indexOf(i) + 1}</b>` : ''}${EFFETS[i][0]}</button>`).join(''); if (f) $('ledEff').querySelector(`[data-s="${f}"]`)?.focus(); }
+  $('ledMulti').checked = multi; $('suitebox').hidden = !multi; $('i-ledDuree').value = s.ledDuree; $('o-ledDuree').textContent = `${s.ledDuree} s`; $('suitemsg').textContent = suite.length > 1 ? `Dans l'ordre : ${suite.map(i => EFFETS[i][0]).join(', ')}. L'aperçu passe à la suivante toutes les 4 secondes.` : 'Touche les animations à enchaîner, dans l\'ordre. Il en faut au moins deux.';
+  const P = c.PALETTE; $('palnote').textContent = !nc && !c.DUREE_SUITE ? 'Cette animation a ses propres couleurs.' : `${P.length} couleur${P.length > 1 ? 's' : ''} dans la même animation, 8 au maximum. Touche une pastille pour la changer.`;
+  if ($('pal').querySelectorAll('input').length !== P.length || !$('pal').children.length) $('pal').innerHTML = P.map((_, i) => `<div><input type="color" data-i="${i}" aria-label="Couleur ${i + 1}">${P.length > 1 ? `<button data-i="${i}" aria-label="Retirer la couleur ${i + 1}">×</button>` : ''}</div>`).join('') + (P.length < 8 ? '<div><button class="plus" aria-label="Ajouter une couleur">+</button></div>' : ''); $('pal').querySelectorAll('input').forEach((e, i) => { if (document.activeElement !== e || !e.value) e.value = P[i]; else if (e.value !== P[i]) e.value = P[i]; });
+  press($('palettes'), b => b.dataset.s === P.join()); press($('ambi'), b => { const a = AMBIANCES[b.dataset.s]; return !multi && Object.keys(a).every(k => k === 'nom' || s[k] === a[k]); }); press($('ledFondu'), b => (b.dataset.s === '1') === !!s.ledFondu); $('ledFond').value = s.ledFond; $('ledSym').checked = s.ledSym;
+  $('i-ledMa').max = usb ? 500 : 1500; for (const r of REG) { $('i-' + r[0]).value = s[r[0]]; $('o-' + r[0]).textContent = `${s[r[0]]} ${r[5]}`; } document.querySelector('[data-k=ledVit]').hidden = !bouge; document.querySelector('[data-k=ledTaille]').hidden = !liste.some(e => EFFETS[e][3]);
   document.querySelector('[data-k=ledMa] small').textContent = s.ledMa > 500 ? 'Attention : au-dessus de 500 mA, ça chauffe. Le PLA ramollit vers 55 °C, garde l\'intérieur sous 45 °C.' : 'La carte baisse la lumière toute seule pour ne pas dépasser.'; document.querySelector('[data-k=ledMa] small').classList.toggle('bad', s.ledMa > 500);
   $('ledCarte').value = c.carte; const op = (l, v) => [...new Set([...l, v])].filter(x => x >= 0).sort((a, b) => a - b).map(x => `<option value="${x}">GPIO ${x}</option>`).join('');
   $('ledPin').innerHTML = op(k.broches, s.ledPin); $('ledPin').value = s.ledPin; $('ledBtn').innerHTML = '<option value="-1">Aucun</option>' + op(k.broches.filter(x => x !== s.ledPin), s.ledBtn); $('ledBtn').value = s.ledBtn;
@@ -296,11 +314,15 @@ function led() { // remet toute l'étape à jour
   if (!bandeRaf) { ledAvant = 0; bandeRaf = requestAnimationFrame(peintBande); }
 }
 const calme = matchMedia('(prefers-reduced-motion:reduce)');
-function colonnes() { const c = cfg(), n = Math.ceil(c.NOMBRE_LED / c.NOMBRE_RANGEES), a = rgb(s.glowc), b = rgb(s.glow2); return Array.from({ length: n }, (_, x) => couleur(c.EFFET, s.ledInv ? n - 1 - x : x, n, ledT, a, b)); }
-let colVues = null; const bande3d = () => colVues ||= colonnes();
+function colonnes(t) { // même enchaînement et même fondu que dans le programme
+  const c = cfg(), n = Math.ceil(c.NOMBRE_LED / c.NOMBRE_RANGEES); if (c.DUREE_SUITE && !suiteT) suiteT = t; if (!c.DUREE_SUITE) suiteT = 0;
+  const e = c.DUREE_SUITE ? c.SUITE[Math.floor((t - suiteT) / 4000) % c.SUITE.length] : c.EFFET; if (!passe) passe = { e, avant: e, t: -1e9 }; if (passe.e !== e) passe = { e, avant: passe.e, t };
+  $('ledEff').querySelectorAll('button').forEach(b => b.classList.toggle('joue', !!c.DUREE_SUITE && +b.dataset.s === e)); return images(c, e, n, ledT, passe.avant, Math.min(1, (t - passe.t) / 800));
+}
+let colVues = null; const bande3d = () => colVues ||= colonnes(performance.now());
 function peintBande(t) {
   bandeRaf = step === 'code' ? requestAnimationFrame(peintBande) : 0; if (ledAvant && t - ledAvant < 30) return;
-  if (ledAvant && !calme.matches) ledT = (ledT + Math.min(.1, (t - ledAvant) / 1000) * allure(s.ledVit)) % 3600; else if (calme.matches) ledT = 2.3; ledAvant = t; colVues = colonnes();
+  if (ledAvant && !calme.matches) ledT = (ledT + Math.min(.1, (t - ledAvant) / 1000) * allure(s.ledVit)) % 3600; else if (calme.matches) ledT = 2.3; ledAvant = t; colVues = colonnes(t);
   const cv = $('bande'), w = Math.round(cv.clientWidth * devicePixelRatio), h = Math.round(44 * devicePixelRatio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const x = cv.getContext('2d'), p = w / colVues.length, r = Math.min(p * .38, h * .3); x.clearRect(0, 0, w, h);
   colVues.forEach((c, i) => { x.fillStyle = `rgb(${c.map(v => Math.round(v)).join()})`; x.beginPath(); x.roundRect(p * (i + .5) - r, h / 2 - r, 2 * r, 2 * r, r * .35); x.fill(); });
 }

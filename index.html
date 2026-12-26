@@ -81,9 +81,16 @@
 <h2>Pour l'éclairage</h2><ul><li id="ledtip"></li><li>Le PLA ramollit vers 55 °C : garde la limite de 500 mA réglée dans l'étape Code LED, laisse les aérations libres et surveille les 2 premières heures.</li></ul>
 </section>
 <section data-step="code">
-<h2>Animation</h2><canvas id="bande" height="44" role="img" aria-label="Aperçu du ruban"></canvas><div class="cats" id="ledEff"></div>
-<div class="two" id="ledcol"><label class="col" id="lc1">Couleur 1<input type="color" id="l-glowc"></label><label class="col" id="lc2">Couleur 2<input type="color" id="l-glow2"></label></div>
-<div id="r-led"></div>
+<canvas id="bande" height="44" role="img" aria-label="Aperçu du ruban"></canvas>
+<h2>Ambiances prêtes</h2><div class="ambi" id="ambi"></div><button class="b" id="ledluck">Surprends-moi</button>
+<h2>Animation</h2><div class="cats" id="ledFam"></div><div class="cats effets" id="ledEff"></div>
+<label class="c"><input type="checkbox" id="ledMulti">Enchaîner plusieurs animations</label><div class="g" id="suitebox"><p class="note" id="suitemsg" role="status"></p><div id="r-suite"></div></div>
+<h2>Couleurs</h2><p class="note" id="palnote"></p><div id="pal"></div>
+<div class="ambi" id="palettes"></div>
+<div class="seg" id="ledFondu"><button data-s="1">Couleurs fondues</button><button data-s="0">Couleurs nettes</button></div>
+<div class="n"><label for="ledFond">Couleur du fond<small>Entre les motifs. Noir : éteint.</small></label><input type="color" id="ledFond"></div>
+<h2>Réglages</h2><div id="r-led"></div>
+<label class="c"><input type="checkbox" id="ledSym">Partir du centre, comme un miroir</label>
 <details id="ledmat"><summary>Ma carte et mon ruban</summary><div class="g">
 <label class="g">Carte<select id="ledCarte"></select></label>
 <div class="n"><label for="ledPin">Fil de données</label><select id="ledPin"></select></div>
