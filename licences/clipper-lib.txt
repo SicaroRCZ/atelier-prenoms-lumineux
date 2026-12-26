@@ -1,0 +1,2 @@
+clipper-lib 6.4.2 (Angus Johnson, Timo) - Boost Software License 1.0
+https://www.boost.org/LICENSE_1_0.txt
