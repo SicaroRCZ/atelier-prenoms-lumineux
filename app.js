@@ -90,7 +90,7 @@ function build() {
   $('qty').oninput = e => { s.qty = Math.min(999, Math.max(1, Math.round(nb(e.target.value)))); save(); money(); note(); }; $('qty').onblur = () => $('qty').value = s.qty;
   $('etsy').onclick = () => { Object.assign(P, ETSY); tarifs(); }; $('direct').onclick = () => { P.frais = P.fixe = 0; tarifs(); };
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('quote').textContent); toast('Devis copié.'); } catch { getSelection().selectAllChildren($('quote')); toast('Le texte est sélectionné, copie-le.'); } };
-  $('go').onclick = exporter; $('bambu').onclick = projetBambu; clic('finition', v => { s.fin3mf = v === 'fin'; labels(); save(); }); lumiere();
+  $('go').onclick = exporter; $('bambu').onclick = projetBambu; clic('plateaux', v => { s.seul3mf = v === 'un'; labels(); save(); }); clic('finition', v => { s.fin3mf = v === 'fin'; labels(); save(); }); lumiere();
   // mes créations
   $('keep').onclick = garde; $('open').onclick = () => { liste(); $('lib').showModal(); }; $('close').onclick = () => $('lib').close(); $('lib').onclick = e => { if (e.target === $('lib')) $('lib').close(); };
   $('list').onclick = e => { const b = e.target.closest('button'); if (b) action(b); };
@@ -122,6 +122,7 @@ function labels() {
   const m = logo ? '' : MODELS.find(([, o]) => LOOK.every(k => s[k] === (k in o ? o[k] : DEF[k])))?.[0]; press($('models'), b => b.dataset.s === m);
   const t = st.prenom.name.trim() || 'Prénom'; $$('#fonts b').forEach(b => b.textContent = t); press($('fonts'), b => b.dataset.f === st.prenom.font);
   document.querySelector('[data-k=spacing]').hidden = logo; document.querySelector('[data-k=glow]').hidden = !['contour', 'double', 'negatif'].includes(s.style);
+  press($('plateaux'), b => (b.dataset.s === 'un') === (s.seul3mf !== false));
   press($('finition'), b => (b.dataset.s === 'fin') === (s.fin3mf !== false));
   $('decorbox').hidden = s.shape === 'silhouette' || s.style === 'negatif'; $('symPos').hidden = !s.symbol; $('i-base').closest('label').hidden = s.shape !== 'silhouette';
   $('glowc').hidden = s.light === 'rgb'; $('g2').hidden = s.light !== 'grad';
@@ -233,9 +234,9 @@ async function exporter() {
 async function projetBambu() {
   const dit = x => $('bambumsg').textContent = x; $('bambu').disabled = true; dit('Préparation du projet…');
   try {
-    const q = await demande({ type: 'bambu', nom: mode === 'logo' ? 'Logo' : s.name.trim(), corps: s.bodyc, fin: s.fin3mf !== false });
+    const q = await demande({ type: 'bambu', nom: mode === 'logo' ? 'Logo' : s.name.trim(), corps: s.bodyc, fin: s.fin3mf !== false, seul: s.seul3mf !== false });
     if (!q.ok) dit('Ce réglage donne une forme difficile à imprimer. Change un peu la hauteur, puis réessaie.');
-    else await enregistre(`${fichier()}_bambu.3mf`, q.data, m => dit(/est enregistré/.test(m) ? `${m} Il contient ${q.plateaux} plateaux : ${D?.n > 1 ? 'les corps' : 'le corps'} d'abord, puis ${D?.n > 1 ? 'les couvercles' : 'le couvercle'}.${q.tour ? '' : ' La pièce prend tout le plateau : il n\'y a pas de tour de purge, vérifie bien le blanc.'}` : m));
+    else await enregistre(`${fichier()}_bambu.3mf`, q.data, m => dit(/est enregistré/.test(m) ? q.ensemble ? `${m} Tout est sur un seul plateau.${q.tour ? '' : ' Il n\'y a pas la place pour la tour de purge : vérifie bien le blanc.'}` : `${m} ${s.seul3mf !== false ? 'Tout ne tient pas sur un seul plateau. ' : ''}Il contient ${q.plateaux} plateaux : ${D?.n > 1 ? 'les corps' : 'le corps'} d'abord, puis ${D?.n > 1 ? 'les couvercles' : 'le couvercle'}.${q.tour ? '' : ' La pièce prend tout le plateau : il n\'y a pas de tour de purge, vérifie bien le blanc.'}` : m));
   } catch (e) { console.error(e); dit(e.message === 'profils' ? 'Les réglages de l\'A2L ne se sont pas chargés. Vérifie ta connexion, puis réessaie.' : 'L\'export n\'a pas abouti. Change un réglage puis réessaie.'); } $('bambu').disabled = !D || s.bed !== 330;
 }
 

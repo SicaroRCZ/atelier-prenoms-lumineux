@@ -15,7 +15,7 @@ self.Atelier = (() => {
     if (m.type === 'bambu') {
       if (!dernier) throw Error('vide'); const ps = Enseigne.pieces(dernier, tri); if (ps.some(p => !p.ok)) return { ok: false };
       profils ||= await (async () => { const r = await fetch('bambu-a2l.json'); if (!r.ok) throw Error('profils'); return r.json(); })();
-      return { ok: true, ...await Bambu.projet({ pieces: ps, nom: m.nom, corps: m.corps, w: dernier.w, fin: m.fin, profils }) };
+      return { ok: true, ...await Bambu.projet({ pieces: ps, nom: m.nom, corps: m.corps, w: dernier.w, fin: m.fin, seul: m.seul, profils }) };
     }
     if (m.type === 'export') {
       if (!dernier) throw Error('vide'); const w = m.quoi, corps = p => p.kind === 'black' || p.kind === 'white';
