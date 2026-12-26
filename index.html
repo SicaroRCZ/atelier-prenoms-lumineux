@@ -57,6 +57,13 @@
 <p id="dim"></p><p class="note" id="fit"></p><div id="r-taille"></div>
 <div id="cut" hidden><p id="cutmsg"></p><button class="b" id="shrink"></button></div>
 <label for="bed" class="g"><h2>Ton imprimante</h2><select id="bed"><option value="330">Bambu Lab A2L, 330 × 320 mm</option><option value="256">Plateau 256 × 256 mm (A1, P1, P2, X1)</option><option value="180">Plateau 180 × 180 mm (A1 mini)</option><option value="220">Plateau 220 × 220 mm</option><option value="300">Plateau 300 × 300 mm</option><option value="350">Plateau 350 × 350 mm</option></select></label>
+<h2>Fixer l'ESP32</h2><p class="note">Quatre trous de vis pour tenir la carte dans l'enseigne.</p>
+<div class="seg" id="vis"><button data-s="socle">Socle, en bas</button><button data-s="couvercle">Couvercle</button><button data-s="">Aucun trou</button></div>
+<div class="g" id="visbox"><label for="viscarte" class="g">Ma carte<select id="viscarte"><option value="47,23,3.2">ESP32 DevKit 30 broches, vis M3</option><option value="22,12,3.2">ESP32-C3 Super Mini, sans trous : 2 colliers</option><option value="">Mes mesures</option></select></label>
+<div class="n"><label for="visL">Écart entre les trous, en longueur<small>De centre à centre, le long de l'enseigne.</small></label><input id="visL" inputmode="decimal"></div>
+<div class="n"><label for="visl">Écart entre les trous, en largeur<small>De centre à centre, de l'avant vers l'arrière.</small></label><input id="visl" inputmode="decimal"></div>
+<div class="n"><label for="visd">Diamètre des trous<small>M2 : 2,2 mm. M2,5 : 2,7 mm. M3 : 3,2 mm.</small></label><input id="visd" inputmode="decimal"></div></div>
+<p class="note" id="vismsg" role="status"></p><button class="b" id="visprof" hidden></button><button class="b" id="visvoir">Voir les trous</button>
 <details><summary>Réglages avancés</summary><div class="g"><div id="r-avance"></div><label class="c"><input type="checkbox" id="i-base">Dessous plat pour tenir debout</label><label class="c"><input type="checkbox" id="i-vents">Aérations dans le couvercle</label><button class="b" id="reset">Remettre les réglages d'origine</button></div></details>
 </section>
 

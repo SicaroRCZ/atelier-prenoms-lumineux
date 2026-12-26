@@ -63,7 +63,11 @@ function build() {
   for (const k of ['base', 'vents', 'under', 'frame', 'split']) $('i-' + k).onchange = e => { s[k] = e.target.checked; update(); };
   $('bed').onchange = e => { s.bed = +e.target.value; update(); }; $('what').onchange = e => { s.what = e.target.value; save(); };
   $('shrink').onclick = () => { s.height = shrinkTo(); tout(); };
-  $('reset').onclick = () => { const o = mode === 'logo' ? LOGO : DEF; for (const r of [...SLIDERS.taille, ...SLIDERS.avance]) s[r[0]] = o[r[0]]; s.base = s.vents = true; tout(); toast('Réglages d\'origine remis.'); };
+  clic('vis', v => { s.vis = v; update(); }); $('viscarte').onchange = e => { if (e.target.value) { const [a, b, c] = e.target.value.split(',').map(Number); Object.assign(s, { visL: a, visl: b, visd: c }); update(); } else $('visL').focus(); };
+  for (const [k, a, b] of [['visL', 5, 100], ['visl', 5, 60], ['visd', 1.5, 6]]) { $(k).oninput = e => { const v = parseFloat(e.target.value.replace(',', '.')); if (v >= a && v <= b) { s[k] = Math.round(v * 100) / 100; update(); } else $('vismsg').textContent = `Mets une valeur entre ${fr(a)} et ${fr(b)} mm.`; }; $(k).onblur = visUI; }
+  $('visvoir').onclick = () => { view = D.vis === 'socle' ? 'dessous' : 'back'; V?.go(view); marks(); if (innerWidth < 900) scrollTo(0, 0); };
+  $('visprof').onclick = () => { s.depth = D.visBesoin; tout(); };
+  $('reset').onclick = () => { const o = mode === 'logo' ? LOGO : DEF; for (const r of [...SLIDERS.taille, ...SLIDERS.avance]) s[r[0]] = o[r[0]]; for (const k of ['vis', 'visL', 'visl', 'visd']) s[k] = o[k]; s.base = s.vents = true; tout(); toast('Réglages d\'origine remis.'); };
   for (const [id, l] of [['glowc', GLOW], ['glow2', GLOW], ['bodyc', BODY]]) {
     $(id).innerHTML = l.map(([c, n]) => `<button data-s="${c}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('') + `<input type="color" id="i-${id}" aria-label="Autre couleur" title="Autre couleur">`;
     const pose = c => { s[id] = c; if (id !== 'bodyc') s.ledPal = ''; peins(); }; clic(id, pose); $('i-' + id).oninput = e => pose(e.target.value);
@@ -167,7 +171,7 @@ function resultat() {
   const opts = [['all', 'Tout'], ['body', 'Corps et façade'], ['lid', 'Couvercle'], ...(n > 1 ? [...Array.from({ length: n }, (_, i) => ['b' + i, `Corps, morceau ${i + 1}`]), ...Array.from({ length: n }, (_, i) => ['l' + i, `Couvercle, morceau ${i + 1}`]), ...(D.keys ? [['key', 'Clés d\'assemblage']] : [])] : [])];
   if (D && !opts.some(o => o[0] === s.what)) s.what = 'all'; $('what').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join(''); $('what').value = s.what;
   $('layers').textContent = `Si tu ouvres ce STEP dans Bambu Studio : les deux couleurs se mélangent seulement sur les ${fr(s.black + .8)} premiers millimètres. Garde des couches de 0,2 mm à cet endroit, puis passe à 0,12 mm pour de beaux côtés.`;
-  V?.set(D); money(); led();
+  V?.set(D); money(); led(); visUI();
 }
 
 // --- prix ---
@@ -231,6 +235,13 @@ async function exporter() {
   catch (e) { console.error(e); dit('L\'export n\'a pas abouti. Change un réglage puis réessaie.'); } $('go').disabled = !D;
 }
 
+function visUI() { // trous de fixation de la carte
+  press($('vis'), b => b.dataset.s === (s.vis || '')); $('visbox').hidden = !s.vis; for (const k of ['visL', 'visl', 'visd']) if (document.activeElement !== $(k)) $(k).value = fr(s[k]);
+  const cle = [s.visL, s.visl, s.visd].join(); $('viscarte').value = [...$('viscarte').options].some(o => o.value === cle) ? cle : '';
+  const non = s.vis && D ? D.visNon : '', prof = non === 'profondeur' && D.visBesoin <= 60; $('visprof').hidden = !prof; $('visvoir').hidden = !s.vis || !D?.vis; if (prof) $('visprof').textContent = `Mettre la profondeur à ${D.visBesoin} mm`;
+  $('vismsg').classList.toggle('bad', !!non); $('vismsg').textContent = !s.vis || !D ? '' : non === 'profondeur' ? 'La carte est trop large pour cette profondeur : les trous ne sont pas percés.' : non === 'plat' ? 'Le dessous n\'a pas assez de place plate pour ces trous. Agrandis l\'enseigne, active le dessous plat ou choisis le couvercle.' : non ? 'Pas la place dans le couvercle. Agrandis l\'enseigne ou réduis les écarts.'
+    : s.vis === 'socle' ? 'Trous percés. Glisse les vis par-dessous : leur tête plate se cache dans le socle, et l\'écrou se met à l\'intérieur. Mesure ta carte avant d\'imprimer.' : 'Trous percés. Les têtes de vis se voient à l\'arrière, l\'écrou se met à l\'intérieur. Mesure ta carte avant d\'imprimer.';
+}
 async function projetBambu() {
   const dit = x => $('bambumsg').textContent = x; $('bambu').disabled = true; dit('Préparation du projet…');
   try {
@@ -315,6 +326,7 @@ function led() { // remet toute l'étape à jour
     `Soude le 5V et le GND du ruban sur ${usb ? 'les broches 5V et GND de la carte' : 'l\'alimentation, avec le fusible sur le fil +. Relie aussi le 5V et le GND de la carte'}.`,
     `Soude la résistance entre GPIO ${c.BROCHE_LED} et DIN, près du ruban. Garde ce fil court, 10 à 15 cm.`, 'Soude le condensateur entre 5V et GND, à l\'entrée du ruban. La bande claire sur le côté marque le moins, côté GND.',
     ...(c.BROCHE_BOUTON >= 0 ? [`Relie le bouton entre GPIO ${c.BROCHE_BOUTON} et GND. Il n'a pas besoin de résistance.`] : []),
+    ...(D?.vis ? [s.visL === 22 && s.visl === 12 ? 'Pose la carte entre les quatre trous et serre-la avec deux petits colliers passés dans les trous. Glisse un morceau de plastique isolant dessous.' : `Visse la carte dans les quatre trous ${D.vis === 'socle' ? 'du socle' : 'du couvercle'}, avec une entretoise en nylon de 3 mm sous chaque coin : les soudures ne doivent pas toucher le plastique.`] : []),
     'Vérifie au multimètre que le 5V et le GND ne se touchent pas. Isole les soudures avec de la gaine.', usb ? 'Branche le chargeur, puis surveille les 2 premières heures. L\'intérieur doit rester sous 45 °C.' : 'Ne branche jamais l\'USB et l\'alimentation en même temps. Allume, puis surveille les 2 premières heures : l\'intérieur doit rester sous 45 °C.']);
   li('flash', ['Installe l\'<b>IDE Arduino 2</b> depuis <a href="https://www.arduino.cc/en/software" target="_blank" rel="noopener">arduino.cc</a>.', 'À gauche, ouvre le <b>gestionnaire de cartes</b>, cherche « esp32 » et installe <b>esp32 par Espressif Systems</b>, version 3. L\'autre, « Arduino ESP32 Boards », ne convient pas.', 'Ouvre le <b>gestionnaire de bibliothèques</b> et installe <b>Adafruit NeoPixel</b>.',
     'Exporte le code ici, puis ouvre le fichier .ino. L\'IDE propose de créer un dossier : accepte.', `Branche la carte. Dans <b>Outils &gt; Type de carte &gt; esp32</b>, choisis <b>${k.arduino}</b>, puis son port dans <b>Outils &gt; Port</b>.`,

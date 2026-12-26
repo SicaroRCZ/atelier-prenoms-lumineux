@@ -9,8 +9,8 @@ self.Atelier = (() => {
     if (m.type === 'dessin') {
       const d = Enseigne.design(m.o.art ? null : await police(m.o.font), m.texte, m.o); dernier = null;
       if (d.miss.length || d.empty || !d.parts.length || !d.ok) return { miss: d.miss, empty: d.empty || !d.parts?.length, ok: d.ok };
-      dernier = d; const { miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w } = d;
-      return { ok: true, miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, parts: d.parts.map(p => { const q = Enseigne.mesh(p.B, tri); return { kind: p.kind, i: p.i, pos: new Float32Array(q.pos), nor: new Float32Array(q.nor) }; }) };
+      dernier = d; const { miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, vis, visNon, visBesoin, trouCable } = d;
+      return { ok: true, miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, vis, visNon, visBesoin, trouCable, parts: d.parts.map(p => { const q = Enseigne.mesh(p.B, tri); return { kind: p.kind, i: p.i, pos: new Float32Array(q.pos), nor: new Float32Array(q.nor) }; }) };
     }
     if (m.type === 'bambu') {
       if (!dernier) throw Error('vide'); const ps = Enseigne.pieces(dernier, tri); if (ps.some(p => !p.ok)) return { ok: false };

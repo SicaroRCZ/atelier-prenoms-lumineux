@@ -27,7 +27,7 @@ export async function apercu(box, etat, raté) {
     }` }), km = new T.MeshStandardMaterial({ color: '#c96f3b', roughness: .6 }), grp = new T.Group(); let items = []; sc.add(grp);
   const still = matchMedia('(prefers-reduced-motion:reduce)');
   const tint = () => { U.a.value.set(s.glowc); U.b.value.set(s.glow2); U.mode.value = { uni: 0, grad: 1, rgb: 2 }[s.light] || 0; U.an.value = bande ? 5 : still.matches ? 0 : { breathe: 1, flow: 2, chase: 3, twinkle: 4 }[s.anim] || 0; U.x0.value = d.bounds[0]; U.w.value = d.width; };
-  const VW = { front: [-.42, .2, 0], open: [2.55, .32, 1], back: [2.75, .03, 0], split: [2.7, .5, 1] }; let yaw = -.42, pit = .2, ex = 0, goal = null, d = null, queued = 0;
+  const VW = { front: [-.42, .2, 0], open: [2.55, .32, 1], back: [2.75, .03, 0], split: [2.7, .5, 1], dessous: [-.35, -.85, 0] }; const lampe = new T.DirectionalLight(0xffffff, 0); lampe.position.set(120, -300, 160); sc.add(lampe); let yaw = -.42, pit = .2, ex = 0, goal = null, d = null, queued = 0;
   let zoom = 1;
   const peintBande = () => { const l = bande(), n = l.length, m = [0, 0, 0]; for (let i = 0; i < 128; i++) { const q = i / 127 * (n - 1), j = Math.floor(q), f = q - j, a = l[j], b = l[Math.min(n - 1, j + 1)]; for (let c = 0; c < 3; c++) { const v = a[c] + (b[c] - a[c]) * f; bandeD[i * 4 + c] = v; m[c] += v / 128; } } bandeT.needsUpdate = true; haloM.color.setRGB(...m.map(v => v / 255), T.SRGBColorSpace).multiplyScalar(on ? .2 : 0); };
   const frame = () => {
@@ -38,6 +38,7 @@ export async function apercu(box, etat, raté) {
       const asp = cam.aspect; let w = (d.width + sp * (d.n - 1) * 45) * (Math.abs(Math.cos(yaw))) + (d.depth + ex * 80) * Math.abs(Math.sin(yaw)), h = d.height + d.depth * .6, f = Math.tan(cam.fov * Math.PI / 360);
       let dist = Math.max(w / (2 * f * asp), h / (2 * f * .62)) * 1.12 + d.depth + d.width * .25 * Math.abs(Math.sin(yaw)); dist *= zoom;
       const cy = d.height * .42, cz = -d.depth / 2 - ex * 30;
+      lampe.intensity = pit < 0 ? 3.2 : 0;
       cam.position.set(Math.sin(yaw) * Math.cos(pit) * dist, cy + Math.sin(pit) * dist, cz + Math.cos(yaw) * Math.cos(pit) * dist); cam.lookAt(0, cy, cz);
     }
     if (d && on && bande) peintBande();
@@ -71,7 +72,7 @@ export async function apercu(box, etat, raté) {
   // un doigt ou la souris tourne, deux doigts ou la molette zooment, double-clic remet d'aplomb
   const el = R.domElement, pts = new Map(); let ecart = 0; const borne = z => Math.min(1.8, Math.max(.35, z));
   el.onpointerdown = e => { pts.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId); ecart = 0; }; el.onpointerup = el.onpointercancel = e => { pts.delete(e.pointerId); ecart = 0; };
-  el.onpointermove = e => { const at = pts.get(e.pointerId); if (!at) return; goal = null; if (pts.size === 1) { yaw -= (e.clientX - at[0]) * .009; pit = Math.min(1.3, Math.max(.02, pit + (e.clientY - at[1]) * .007)); } pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()], d2 = Math.hypot(a[0] - b[0], a[1] - b[1]); if (ecart) zoom = borne(zoom * ecart / d2); ecart = d2; } ask(); };
+  el.onpointermove = e => { const at = pts.get(e.pointerId); if (!at) return; goal = null; if (pts.size === 1) { yaw -= (e.clientX - at[0]) * .009; pit = Math.min(1.3, Math.max(pit < .02 ? -1.3 : .02, pit + (e.clientY - at[1]) * .007)); } pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()], d2 = Math.hypot(a[0] - b[0], a[1] - b[1]); if (ecart) zoom = borne(zoom * ecart / d2); ecart = d2; } ask(); };
   el.addEventListener('wheel', e => { e.preventDefault(); zoom = borne(zoom * Math.exp(e.deltaY * .001)); ask(); }, { passive: false });
   el.ondblclick = () => V.go(vue);
   const ro = new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); ask(); }); ro.observe(box);
