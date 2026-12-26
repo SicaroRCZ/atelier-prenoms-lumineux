@@ -1,0 +1,246 @@
+import { CATS, FONTS, catOf, STYLES, SHAPES, SYMBOLS, DECORS, ANIMS, GLOW, BODY, SLIDERS, DEF, LOGO, LOOK, MODELS } from './catalogue.js';
+import { TARIFS, ETSY, calcul } from './prix.js';
+import V2D from './vignettes.js';
+import { demande } from './moteur.js';
+import { apercu } from './vue3d.js';
+
+const $ = i => document.getElementById(i), $$ = q => document.querySelectorAll(q), fr = (v, n = 2) => String(+v.toFixed(n)).replace('.', ','), eur = v => v.toFixed(2).replace('.', ',') + ' €';
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, ecrire = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { return false; } };
+const STEPS = [['creer', 'Créer', 'M4 20l4-1L19 8l-3-3L5 16z'], ['style', 'Style', 'M12 3l2.6 6 6.4.5-5 4.200 1.600 6.300L12 16.600 6.400 20l1.600-6.300-5-4.200L9.400 9z'], ['couleurs', 'Couleurs', 'M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z'], ['taille', 'Taille', 'M4 14V4h10M20 10v10H10M4 4l16 16'], ['prix', 'Prix', 'M17 6.500A7 7 0 1 0 17 17.500M4 10.500h9M4 13.500h9'], ['fichiers', 'Fichier', 'M12 4v11M7 11l5 5 5-5M5 20h14']];
+
+// --- état : deux espaces indépendants, un seul jeu de tarifs ---
+const st = { prenom: { ...DEF }, logo: { ...LOGO } }, P = { ...TARIFS };
+let mode = 'prenom', step = 'creer', s = st.prenom, D = null, C = null, V = null, img = null, art = null, artKey = '', cat = '', view = 'front', on = true, cur = { prenom: '', logo: '' };
+const save = () => { const o = st[mode === 'logo' ? 'prenom' : 'logo']; o.bed = s.bed; o.layout = s.layout; ecrire('enseigne', st.prenom); ecrire('enseigne-logo', st.logo); ecrire('enseigne-etat', { mode, step, cur }); };
+const press = (box, f) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', f(b)));
+let tt = 0; const toast = m => { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 3500); };
+
+// --- annuler / rétablir ---
+const hist = { prenom: { l: [], i: -1 }, logo: { l: [], i: -1 } }; let ht = 0;
+const photo = () => ({ ...s, roles: { ...s.roles } }), pareil = (a, b) => Object.keys({ ...a, ...b }).every(k => k === 'what' || (k === 'roles' ? JSON.stringify(a[k] || {}) === JSON.stringify(b[k] || {}) : a[k] === b[k]));
+function note(vite) { clearTimeout(ht); const m = mode, f = () => { if (m !== mode) return; const h = hist[mode]; if (h.i >= 0 && pareil(h.l[h.i], s)) return; h.l = h.l.slice(Math.max(0, h.i - 60), h.i + 1); h.l.push(photo()); h.i = h.l.length - 1; fleches(); }; vite ? f() : ht = setTimeout(f, 450); }
+const fleches = () => { const h = hist[mode]; $('undo').disabled = h.i < 1; $('redo').disabled = h.i >= h.l.length - 1; };
+function saute(d) { note(true); const h = hist[mode], n = h.i + d; if (n < 0 || n >= h.l.length) return; h.i = n; const src = s.src; Object.assign(s, h.l[n], { roles: { ...h.l[n].roles } }); fleches(); tout(); if (mode === 'logo' && s.src !== src) openLogo(s.src, s.name); }
+
+// --- construction de l'interface ---
+const svg = (t, c = '') => `<svg viewBox="${t.v}" aria-hidden="true"${c}>${t.o ? `<path class="o" d="${t.o}"/>` : ''}<path class="l" d="${t.l}"${t.o ? ' fill-rule="evenodd"' : ''}/></svg>`;
+const row = ([k, l, a, b, p, u, h]) => `<div class="r" data-k="${k}"><label for="i-${k}">${l}${h ? `<small>${h}</small>` : ''}</label><output id="o-${k}"></output><input type="range" id="i-${k}" min="${a}" max="${b}" step="${p}"></div>`;
+const ALL = Object.values(SLIDERS).flat();
+const COUTS = [
+  ['Filament', '#7d675b', ['noir', 'blanc'], [['noir', 'Filament du corps, le kilo', '€'], ['blanc', 'Filament blanc de façade, le kilo', '€'], ['pertes', 'Impressions ratées', '%']], c => `${Math.round(c.gNoir)} g pour le corps, ${Math.round(c.gBlanc)} g de blanc`],
+  ['Ruban LED', '#e0a83c', ['led'], [['led', 'Ruban WS2812B, le mètre', '€']], c => `${fr(c.metres)} m, environ ${c.leds} LED`],
+  ['Électronique', '#1f6f8b', ['elec'], [['ctrl', 'Contrôleur (ESP32)', '€'], ['alim', 'Alimentation 5 V', '€'], ['petit', 'Fils, fusible, résistance', '€'], ['autre', 'Autre composant', '€']], () => 'Par pièce'],
+  ['Machine', '#8a8d91', ['machine'], [['hours', 'Temps d\'impression', 'h'], ['watt', 'Consommation moyenne', 'W'], ['kwh', 'Électricité, le kWh', '€'], ['usure', 'Usure, par heure', '€']], c => `${fr(c.h, 1)} h d'impression${s.hours ? '' : ', estimation'}`],
+  ['Ton travail', '#b5563a', ['travail'], [['minutes', 'Temps par pièce', 'min'], ['taux', 'Ton heure', '€']], () => `${fr(+P.minutes || 0)} min à ${fr(+P.taux || 0)} € de l'heure`],
+  ['Emballage et envoi', '#7d5ba6', ['envoi'], [['emb', 'Emballage', '€'], ['port', 'Envoi à ta charge', '€']], () => 'Par pièce'],
+  ['Frais de vente', '#c9628f', null, [['frais', 'Commission de la plateforme', '%'], ['fixe', 'Frais fixes par vente', '€'], ['tva', 'TVA à ajouter', '%']], c => `${fr(+P.frais || 0)} % et ${eur(+P.fixe || 0)}${+P.tva ? `, TVA ${fr(+P.tva)} %` : ', sans TVA'}`]
+];
+function build() {
+  $('steps').innerHTML = STEPS.map(([k, l, p]) => `<button data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</button>`).join('');
+  $('steps').onclick = e => { const b = e.target.closest('button'); if (b) va(b.dataset.k); };
+  $('next').onclick = () => va(STEPS[(STEPS.findIndex(x => x[0] === step) + 1) % STEPS.length][0]);
+  for (const k in SLIDERS) $('r-' + k).innerHTML = SLIDERS[k].map(row).join('');
+  for (const r of ALL) $('i-' + r[0]).oninput = e => { s[r[0]] = +e.target.value; $('o-' + r[0]).textContent = fr(s[r[0]]) + ' ' + r[5]; update(); };
+  $('models').innerHTML = MODELS.map(([k, o]) => `<button data-s="${k}" style="--lum:${o.light === 'rgb' ? '#c9a8ff' : o.glowc || '#ffdf9f'}">${svg(V2D.model[k])}${k}</button>`).join('');
+  const cartes = (id, l) => $(id).innerHTML = l.map(([k, n]) => `<button data-s="${k}">${V2D[id][k] ? svg(V2D[id][k]) : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>'}<span>${n}</span></button>`).join('');
+  cartes('style', STYLES); cartes('shape', SHAPES); cartes('symbol', SYMBOLS);
+  for (const [id, l] of [['decor', DECORS], ['anim', ANIMS]]) $(id).innerHTML = l.map(([k, n]) => `<button data-s="${k}">${n}</button>`).join('');
+  $('cats').innerHTML = Object.keys(CATS).map(k => `<button data-s="${k}">${k}</button>`).join('');
+  const clic = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) f(b.dataset.s); });
+  clic('mode', change); clic('cats', k => { cat = k; $('find').value = ''; polices(); }); $('find').oninput = polices;
+  clic('style', v => { if (v === 'contour' && s.spacing === 0) s.spacing = 8; else if (v === 'plein' && s.spacing === 8) s.spacing = 0; s.style = v; tout(); });
+  for (const id of ['shape', 'symbol', 'symPos', 'decor']) clic(id, v => { s[id] = v; update(); });
+  for (const id of ['light', 'anim']) clic(id, v => { s[id] = v; peins(); });
+  clic('layout', v => { s.layout = v; labels(); save(); });
+  $('fonts').onclick = e => { const b = e.target.closest('button'); if (b) { s.font = b.dataset.f; update(); } };
+  $('name').oninput = e => { s.name = e.target.value; update(); }; $('name').onfocus = e => { if (e.target.value === 'Nathan') e.target.select(); };
+  for (const k of ['base', 'vents', 'under', 'frame', 'split']) $('i-' + k).onchange = e => { s[k] = e.target.checked; update(); };
+  $('bed').onchange = e => { s.bed = +e.target.value; update(); }; $('what').onchange = e => { s.what = e.target.value; save(); };
+  $('shrink').onclick = () => { s.height = shrinkTo(); tout(); };
+  $('reset').onclick = () => { const o = mode === 'logo' ? LOGO : DEF; for (const r of [...SLIDERS.taille, ...SLIDERS.avance]) s[r[0]] = o[r[0]]; s.base = s.vents = true; tout(); toast('Réglages d\'origine remis.'); };
+  for (const [id, l] of [['glowc', GLOW], ['glow2', GLOW], ['bodyc', BODY]]) {
+    $(id).innerHTML = l.map(([c, n]) => `<button data-s="${c}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('') + `<input type="color" id="i-${id}" aria-label="Autre couleur" title="Autre couleur">`;
+    clic(id, c => { s[id] = c; peins(); }); $('i-' + id).oninput = e => { s[id] = e.target.value; peins(); };
+  }
+  const porte = m => { for (const k of LOOK) s[k] = k in m ? m[k] : DEF[k]; cat = catOf(s.font); polices(); tout(); };
+  clic('models', k => porte(MODELS.find(m => m[0] === k)[1])); $('lucky').onclick = () => porte(hasard());
+  $('undo').onclick = () => saute(-1); $('redo').onclick = () => saute(1);
+  addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) && document.activeElement.type !== 'range') return; const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); saute(k === 'y' || e.shiftKey ? 1 : -1); } });
+  $('views').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'led') { on = !on; V?.paint(); } else { view = b.dataset.v; V?.go(view); } marks(); };
+  // logo : fichier, glisser-déposer ou coller
+  const prends = f => { if (!f) return; if (!/^image\//.test(f.type)) { $('lmsg').textContent = 'Ce fichier n\'est pas une image. Choisis un PNG, un SVG ou un JPG.'; return; } const u = URL.createObjectURL(f); openLogo(u, f.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Logo', true).finally(() => URL.revokeObjectURL(u)); };
+  $('pick').onclick = () => $('file').click(); $('file').onchange = e => { prends(e.target.files[0]); e.target.value = ''; };
+  addEventListener('paste', e => { if (mode === 'logo' && e.clipboardData?.files.length) prends(e.clipboardData.files[0]); });
+  addEventListener('dragover', e => { e.preventDefault(); if (mode === 'logo') $('drop').classList.add('over'); }); addEventListener('dragleave', () => $('drop').classList.remove('over'));
+  addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f && /^image\//.test(f.type) && mode !== 'logo') change('logo'); if (f) prends(f); });
+  $('zones').onclick = e => { const b = e.target.closest('button'); if (b) { st.logo.roles[b.dataset.k] = b.dataset.r; zones(); update(); } };
+  $('swap').onclick = () => { if (!img) return; for (const z of img.zones) { const r = roleOf(z); if (r !== 'off') st.logo.roles[z.k] = r === 'light' ? 'dark' : 'light'; } zones(); update(); };
+  // prix
+  clic('pmode', v => { if (C && !C.erreur && C.benef > 0) { if (v === 'prix') P.prix = +C.ttc.toFixed(2); if (v === 'benef') P.benef = +Math.max(0, C.benef).toFixed(2); if (v === 'marge') P.marge = Math.min(80, Math.max(0, Math.round(C.marge))); } P.mode = v; tarifs(); });
+  $('costs').innerHTML = COUTS.map(([n, c, , ch], i) => `<details id="c-${i}"><summary><i style="background:${c}"></i><span>${n}<small id="cn-${i}"></small></span><output id="co-${i}"></output></summary><div>${ch.map(([k, l, u]) => `<div class="n"><label for="p-${k}">${l} (${u})</label><input id="p-${k}" inputmode="decimal" autocomplete="off"></div>`).join('')}${n === 'Machine' ? '<p class="note">Laisse le temps vide pour garder l\'estimation. Le vrai temps s\'affiche dans Bambu Studio.</p>' : ''}${n === 'Frais de vente' ? '<div class="two"><button class="b" id="etsy">Frais Etsy</button><button class="b" id="direct">Vente directe</button></div><p class="note">Etsy prend 6,5 % de commission, 4 % + 0,30 € de paiement et environ 0,20 € de mise en vente. Mets la TVA à 21 % seulement si tu la factures.</p>' : ''}</div></details>`).join('') + '<p id="total"><span>Coût de revient</span><span id="cout"></span></p>';
+  const nb = t => { const v = parseFloat(String(t).replace(',', '.').replace(/[^\d.]/g, '')); return Number.isFinite(v) ? v : 0; };
+  for (const k of Object.keys(TARIFS)) { const e = $('p-' + k); if (!e) continue; e.addEventListener(e.tagName === 'SELECT' ? 'change' : 'input', () => { P[k] = nb(e.value); tarifs(k); }); if (e.type !== 'range') e.addEventListener('blur', () => tarifs()); }
+  $('p-hours').oninput = e => { s.hours = nb(e.target.value); save(); money(); note(); };
+  $('qty').oninput = e => { s.qty = Math.min(999, Math.max(1, Math.round(nb(e.target.value)))); save(); money(); note(); }; $('qty').onblur = () => $('qty').value = s.qty;
+  $('etsy').onclick = () => { Object.assign(P, ETSY); tarifs(); }; $('direct').onclick = () => { P.frais = P.fixe = 0; tarifs(); };
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('quote').textContent); toast('Devis copié.'); } catch { getSelection().selectAllChildren($('quote')); toast('Le texte est sélectionné, copie-le.'); } };
+  $('go').onclick = exporter;
+  // mes créations
+  $('keep').onclick = garde; $('open').onclick = () => { liste(); $('lib').showModal(); }; $('close').onclick = () => $('lib').close(); $('lib').onclick = e => { if (e.target === $('lib')) $('lib').close(); };
+  $('list').onclick = e => { const b = e.target.closest('button'); if (b) action(b); };
+  $('fresh').onclick = () => { cur[mode] = ''; const bed = s.bed; Object.assign(s, mode === 'logo' ? LOGO : DEF, { bed, roles: {}, name: mode === 'logo' ? 'Logo' : '' }); if (mode === 'logo') openLogo('', ''); $('lib').close(); va('creer'); tout(); if (mode === 'prenom') $('name').focus(); };
+  $('backup').onclick = () => enregistre('mes_creations.json', JSON.stringify({ v: 1, projets: lire('enseigne-projets', []), tarifs: P }), m => $('libmsg').textContent = m);
+  $('restore').onclick = () => $('rfile').click(); $('rfile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.projets)) throw 0; const l = lire('enseigne-projets', []), ok = d.projets.filter(p => p && p.id && p.s && ['prenom', 'logo'].includes(p.mode)); if (!ecrire('enseigne-projets', [...ok, ...l.filter(p => !ok.some(q => q.id === p.id))])) throw 1; for (const k in TARIFS) if (typeof d.tarifs?.[k] === typeof TARIFS[k]) P[k] = d.tarifs[k]; tarifs(); liste(); $('libmsg').textContent = `${ok.length} création${ok.length > 1 ? 's' : ''} restaurée${ok.length > 1 ? 's' : ''}.`; } catch (x) { $('libmsg').textContent = x === 1 ? 'Plus assez de place dans ce navigateur. Supprime quelques créations.' : 'Ce fichier n\'est pas une sauvegarde de l\'atelier.'; } };
+}
+function hasard() {
+  const un = a => a[Math.floor(Math.random() * a.length)], si = (p, v, z) => Math.random() < p ? v() : z, cle = l => l.map(x => x[0]).filter(Boolean);
+  const m = { font: un(FONTS)[0], style: si(.35, () => 'plein', un(cle(STYLES))), shape: si(.45, () => 'silhouette', un(cle(SHAPES))), symbol: si(.4, () => un(cle(SYMBOLS)), ''), symPos: un(['end', 'start', 'both']), frame: Math.random() < .3, light: un(['uni', 'uni', 'grad', 'rgb']), glowc: un(GLOW)[0], glow2: un(GLOW)[0], anim: si(.4, () => un(cle(ANIMS)), '') };
+  if (m.style === 'contour') m.spacing = 8; if (m.shape !== 'silhouette' && m.style !== 'negatif') m.decor = si(.4, () => un(cle(DECORS)), '');
+  const f = si(.5, () => un(SLIDERS.forme), null); if (f) m[f[0]] = Math.round((f[2] + Math.random() * (f[3] - f[2])) * .6 / f[4]) * f[4]; return m;
+}
+function va(k) { step = k; $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = i === STEPS.length - 1; if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); }
+function change(m) { if (m === mode) return; note(true); save(); mode = m; s = st[m]; view = 'front'; V?.go(view); if (m === 'logo') zones(); fleches(); tout(); }
+
+// --- polices : une famille se charge quand on l'ouvre ---
+const faces = new Map(); const face = k => { if (!faces.has(k)) { const f = new FontFace('e-' + k, `url(fonts/${k}.woff)`); faces.set(k, f.load().then(() => document.fonts.add(f)).catch(() => faces.delete(k))); } return faces.get(k); };
+function polices() { const q = $('find').value.trim().toLowerCase(), l = q ? FONTS.filter(f => f[1].toLowerCase().includes(q) || f[0].includes(q)) : CATS[cat]; press($('cats'), b => !q && b.dataset.s === cat); $('fonts').innerHTML = l.map(([k, n]) => `<button data-f="${k}"><b style="font-family:'e-${k}',sans-serif"></b><span>${n}</span></button>`).join('') || '<p class="note">Aucune police à ce nom.</p>'; l.forEach(f => face(f[0])); labels(); }
+
+// --- affichage des réglages ---
+function tout() { $('name').value = st.prenom.name; for (const r of ALL) { $('i-' + r[0]).value = s[r[0]] ?? 0; $('o-' + r[0]).textContent = fr(s[r[0]] ?? 0) + ' ' + r[5]; } for (const k of ['base', 'vents', 'under', 'frame', 'split']) $('i-' + k).checked = !!s[k]; $('bed').value = s.bed; $('p-hours').value = s.hours ? fr(s.hours) : ''; $('qty').value = s.qty || 1; V?.paint(); update(); }
+function labels() {
+  const logo = mode === 'logo'; press($('mode'), b => b.dataset.s === mode); $$('[data-only]').forEach(e => e.hidden = e.dataset.only !== mode);
+  STYLES.forEach(([k, a, b], i) => { const e = $('style').children[i]; e.hidden = logo && !b; e.lastChild.textContent = logo ? b : a; });
+  for (const id of ['style', 'shape', 'symbol', 'symPos', 'decor', 'light', 'anim', 'layout']) press($(id), b => b.dataset.s === s[id]);
+  for (const [id, l] of [['glowc', GLOW], ['glow2', GLOW], ['bodyc', BODY]]) { press($(id), b => b.dataset.s === s[id]); $('i-' + id).value = s[id]; $('i-' + id).classList.toggle('own', !l.some(x => x[0] === s[id])); }
+  const m = logo ? '' : MODELS.find(([, o]) => LOOK.every(k => s[k] === (k in o ? o[k] : DEF[k])))?.[0]; press($('models'), b => b.dataset.s === m);
+  const t = st.prenom.name.trim() || 'Prénom'; $$('#fonts b').forEach(b => b.textContent = t); press($('fonts'), b => b.dataset.f === st.prenom.font);
+  document.querySelector('[data-k=spacing]').hidden = logo; document.querySelector('[data-k=glow]').hidden = !['contour', 'double', 'negatif'].includes(s.style);
+  $('decorbox').hidden = s.shape === 'silhouette' || s.style === 'negatif'; $('symPos').hidden = !s.symbol; $('i-base').closest('label').hidden = s.shape !== 'silhouette';
+  $('glowc').hidden = s.light === 'rgb'; $('g2').hidden = s.light !== 'grad';
+}
+function marks() { $$('#views [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view)); $('led').setAttribute('aria-pressed', on); }
+function peins() { labels(); save(); V?.paint(); note(); }
+function dis(t, bad) { $('msg').textContent = t; $('msg').hidden = !t; $('msg').classList.toggle('bad', !!bad); }
+
+// --- calcul : une seule demande à la fois, toujours la plus récente ---
+let raf = 0, occupe = null, encore = false, tour = 0;
+function update() { save(); labels(); note(); tour++; $('go').disabled = true; clearTimeout(raf); raf = setTimeout(compute, 140); }
+async function compute() {
+  if (occupe) { encore = true; return occupe; }
+  return occupe = (async () => { do { encore = false; const n = tour; const r = await dessine(); if (n === tour || !encore) r(n === tour); } while (encore); occupe = null; })();
+}
+async function dessine() {
+  const logo = mode === 'logo', t = logo ? 'Logo' : s.name.trim().replace(/\s+/g, ' '); let d = null, m = '', bad = true;
+  const lent = setTimeout(() => dis('Calcul de l\'aperçu…'), 350);
+  if (!t) { m = 'Écris un prénom pour voir l\'aperçu.'; bad = false; }
+  else if (!logo || img) try {
+    d = await demande({ type: 'dessin', texte: t, o: logo ? { ...s, src: '', art: logoArt(), symbol: '', under: false, spacing: 0, arc: 0, wave: 0, slant: 0, bulge: 0, taper: 0, rise: 0, bounce: 0 } : { ...s, src: '' } });
+    if (d.miss?.length) m = `Cette police n'a pas : ${[...new Set(d.miss)].join(' ')}. Choisis-en une autre.`;
+    else if (d.empty) m = logo ? 'Rien ne s\'allume. Mets au moins une couleur sur Lumière, ou agrandis le logo.' : 'Trop petit pour ces parois. Augmente la hauteur.';
+    else if (!d.ok) m = 'Cette combinaison ne se découpe pas bien. Change un peu la hauteur ou l\'espacement.';
+    if (m) d = null; else if (d.pieces > 1) m = 'Le corps est en plusieurs morceaux. Augmente le bord noir ou active le dessous plat.'; else if (logo && d.lost > .03) m = 'Des détails trop fins ont été retirés. Agrandis le logo ou épaissis le trait.'; else if (!d.cable) m = 'Pas la place pour le trou du câble. Réduis-le ou agrandis la pièce.'; else bad = false;
+  } catch (e) { console.error(e); d = null; m = e.message === 'police' ? 'Cette police ne s\'est pas chargée. Vérifie ta connexion.' : 'Cette combinaison ne passe pas. Change un réglage ou la police.'; }
+  clearTimeout(lent); return dernier => { D = d; dis(m, bad); resultat(); $('go').disabled = !d || !dernier; };
+}
+const plateau = () => s.bed === 330 ? '330 × 320 mm' : `${s.bed} × ${s.bed} mm`;
+const shrinkTo = () => D ? Math.max(25, Math.floor(s.height * (s.bed - 8 - 2 * s.margin) / (D.width - 2 * s.margin))) : s.height;
+function resultat() {
+  const n = D ? D.n : 1, haut = D && D.height > (s.bed === 330 ? 320 : s.bed) - 4;
+  $('dim').textContent = D ? `${Math.round(D.width)} × ${Math.round(D.height)} × ${s.depth} mm` : '–';
+  $('fit').textContent = !D ? '' : haut ? `Trop haut pour ton plateau de ${plateau()}. Réduis la hauteur.` : n > 1 ? `Coupé en ${n} morceaux, chacun tient sur ton plateau.` : `Tient en un seul morceau sur ton plateau de ${plateau()}.`;
+  $('cut').hidden = $('cuttip').hidden = n < 2; document.querySelector('[data-v=split]').hidden = n < 2; if (n < 2 && view === 'split') { view = 'front'; V?.go(view); marks(); }
+  if (n > 1) { const h = shrinkTo(); $('cutmsg').textContent = (D.litCut < .5 ? 'La coupe passe dans le noir, elle se verra très peu.' : `La coupe traverse ${Math.round(D.litCut)} mm de zone lumineuse, une fine ligne peut se voir. ${mode === 'logo' ? 'Un logo moins haut peut l\'éviter.' : 'Une police non reliée ou plus d\'espacement peut l\'éviter.'}`) + (D.keys ? ` ${D.keys} clés cachées serrent les morceaux.` : ' Pas la place pour des clés : colle les morceaux.'); $('shrink').textContent = `Garder un seul morceau (${h} mm de haut)`; $('shrink').hidden = h >= s.height; }
+  const opts = [['all', 'Tout'], ['body', 'Corps et façade'], ['lid', 'Couvercle'], ...(n > 1 ? [...Array.from({ length: n }, (_, i) => ['b' + i, `Corps, morceau ${i + 1}`]), ...Array.from({ length: n }, (_, i) => ['l' + i, `Couvercle, morceau ${i + 1}`]), ...(D.keys ? [['key', 'Clés d\'assemblage']] : [])] : [])];
+  if (D && !opts.some(o => o[0] === s.what)) s.what = 'all'; $('what').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join(''); $('what').value = s.what;
+  $('layers').textContent = `Les deux couleurs se mélangent seulement sur les ${fr(s.black + .8)} premiers millimètres. Garde des couches de 0,2 mm à cet endroit, puis passe à 0,12 mm pour de beaux côtés.`;
+  V?.set(D); money();
+}
+
+// --- prix ---
+function tarifs(sauf) {
+  ecrire('enseigne-tarifs', P); press($('pmode'), b => b.dataset.s === P.mode); for (const m of ['marge', 'benef', 'prix']) $('pm-' + m).hidden = P.mode !== m; $('roundbox').hidden = P.mode === 'prix';
+  for (const k of Object.keys(TARIFS)) { const e = $('p-' + k); if (e && k !== sauf) e.value = e.tagName === 'SELECT' || e.type === 'range' ? P[k] : fr(+P[k] || 0); } money();
+}
+function money() {
+  C = D ? calcul(D, P, s.hours, s.qty) : null; $('o-marge').textContent = `${P.marge} %`;
+  if (!C) { $('price').textContent = '–'; $('gain').textContent = $('info').textContent = $('quote').textContent = $('bar').innerHTML = $('cout').textContent = ''; $('sum').textContent = 'Ta création s\'affichera ici.'; COUTS.forEach((_, i) => { $('co-' + i).textContent = ''; $('cn-' + i).textContent = ''; }); return; }
+  $('margenote').textContent = `Sur 10 € vendus, tu gardes ${eur(P.marge / 10)}.`;
+  $('p-hours').placeholder = fr(C.auto, 1);
+  const parts = COUTS.map(([, col, cles]) => [col, cles ? cles.reduce((a, k) => a + C.c[k], 0) : C.frais + C.tva]);
+  COUTS.forEach(([, , , , f], i) => { $('co-' + i).textContent = C.erreur && !COUTS[i][2] ? '–' : eur(parts[i][1]); $('cn-' + i).textContent = f(C); }); $('cout').textContent = eur(C.cout);
+  if (C.erreur) { $('price').textContent = '–'; $('gain').textContent = C.erreur; $('gain').className = 'bad'; $('bar').innerHTML = ''; $('info').textContent = `${Math.round(D.width)} × ${Math.round(D.height)} mm`; $('quote').textContent = ''; $('copy').disabled = true; $('sum').textContent = ''; return; } $('copy').disabled = false;
+  $('price').textContent = eur(C.ttc); const perd = C.benef < -.005; $('gain').className = perd ? 'bad' : '';
+  $('gain').textContent = perd ? `Tu perds ${eur(-C.benef)} par pièce. Il te faut au moins ${eur((C.cout + (+P.fixe || 0)) / Math.max(.05, 1 - (+P.frais || 0) / 100 * (1 + (+P.tva || 0) / 100)) * (1 + (+P.tva || 0) / 100))}.` : `Tu gagnes ${eur(C.benef)} par pièce (${Math.round(C.marge)} %)${C.c.travail ? `, en plus de ${eur(C.c.travail)} pour ton travail` : ''}.`;
+  $('bar').innerHTML = [...parts, ['var(--good)', Math.max(0, C.benef)]].filter(p => p[1] > 0).map(([c, v]) => `<i style="background:${c};flex:${v}"></i>`).join('');
+  const nom = s.name.trim() || 'Logo', taille = `${Math.round(D.width / 10)} × ${Math.round(D.height / 10)} × ${fr(s.depth / 10)} cm`;
+  $('info').innerHTML = `<span>${Math.round(D.width)} × ${Math.round(D.height)} mm</span><b>${eur(C.ttc)}</b>`;
+  $('quote').textContent = `${mode === 'logo' ? 'Logo lumineux' : `Prénom lumineux « ${nom} »`}\nTaille : ${taille}\n${C.qty > 1 ? `${C.qty} × ${eur(C.ttc)}\n` : ''}Prix : ${eur(C.ttc * C.qty)}${+P.tva ? ' TVA comprise' : ''}`;
+  $('sum').textContent = `${mode === 'logo' ? 'Logo' : nom}, ${taille}, ${Math.round(C.gNoir + C.gBlanc)} g de filament, environ ${fr(C.h, 1)} h d'impression.`;
+  $('ledtip').textContent = `Prévois ${fr(C.metres)} m de ruban WS2812B 5 V à 60 LED/m, soit environ ${C.leds} LED. Colle-le à l'intérieur du couvercle, tourné vers la façade.`;
+}
+
+// --- logo ---
+const roleOf = z => st.logo.roles[z.k] || z.role;
+const example = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 400 400"><circle cx="200" cy="200" r="190" fill="#1f6f8b"/><circle cx="262" cy="120" r="38" fill="#ffc83d"/><path d="M48 262L150 120l66 94 42-54 94 102a165 165 0 0 1-304 0z" fill="#16222b"/><path d="M92 300q54-26 108 0t108 0" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/></svg>');
+async function openLogo(src, name, neuf) {
+  try {
+    const im = new Image(); im.src = src || example; await im.decode();
+    const W = im.naturalWidth || 600, H = im.naturalHeight || 600, k = 640 / Math.max(W, H), c = document.createElement('canvas'); c.width = Math.max(8, Math.round(W * k)); c.height = Math.max(8, Math.round(H * k));
+    const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+    img = Trace.analyse(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height); artKey = '';
+    if (neuf) { st.logo.roles = {}; st.logo.name = name; st.logo.src = c.toDataURL('image/png'); }
+    const t = $('thumb'); t.width = c.width; t.height = c.height; t.getContext('2d').drawImage(c, 0, 0);
+    $('fname').textContent = src ? st.logo.name : 'Ceci est un exemple. Importe ton image pour la remplacer.'; $('pick').textContent = src ? 'Changer d\'image' : 'Importer une image'; zones(); if (mode === 'logo') update();
+  } catch (e) { console.error(e); $('lmsg').textContent = 'Cette image ne s\'ouvre pas. Essaie un PNG ou un JPG.'; if (!img && src) { st.logo.src = ''; st.logo.name = 'Logo'; openLogo('', ''); } }
+}
+function zones() {
+  if (!img) return; const R = [['light', 'Lumière'], ['dark', 'Noir'], ['off', 'Retiré']];
+  $('zones').innerHTML = img.zones.map(z => { const n = z.bg ? 'Fond' : z.clear ? 'Trou transparent' : z.inner ? 'Fond enfermé' : 'Couleur', c = z.clear ? 'repeating-conic-gradient(#bbb 0 25%,#fff 0 50%) 0 0/12px 12px' : `rgb(${z.rgb.map(Number).join()})`; return `<div><i style="background:${c}" title="${n}"></i><div class="seg" role="group" aria-label="${n}, ${Math.max(1, Math.round(z.share * 100))} % de l'image">${R.map(([r, l]) => `<button data-k="${z.k}" data-r="${r}" aria-pressed="${roleOf(z) === r}">${l}</button>`).join('')}</div></div>`; }).join('');
+  $('i-split').closest('label').hidden = img.zones.filter(z => roleOf(z) === 'light').length < 2;
+  $('lmsg').textContent = img.gone > .015 ? 'Des détails très fins ont disparu, comme un petit texte. Utilise une image plus grande, ou un logo sans ce texte.' : '';
+}
+function logoArt() { const k = JSON.stringify([st.logo.roles, st.logo.smooth]); if (k !== artKey || !art) { art = Trace.art(img, st.logo.roles, st.logo.smooth); artKey = k; } return art; }
+
+// --- fichiers : dans Claude par sa boîte de dialogue, ailleurs par le navigateur ---
+async function enregistre(filename, data, dit) {
+  try {
+    const dl = await window.claude?.use?.('downloads');
+    if (dl) { dit('Confirme l\'enregistrement…'); await dl.save({ filename, data }); }
+    else { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' })); a.href = u; a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+    dit(`${filename} est enregistré.`); return true;
+  } catch (e) { dit(e?.code === 'declined' ? 'Enregistrement annulé.' : e?.code === 'rate_limited' ? 'Une demande est déjà ouverte. Attends un instant et réessaie.' : 'L\'enregistrement n\'a pas abouti. Réessaie depuis un navigateur sur ton PC.'); }
+}
+const fichier = () => (s.name.trim() || 'Logo').normalize('NFD').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/ +/g, '_') || mode;
+async function exporter() {
+  const dit = x => $('done').textContent = x, w = s.what, hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255); $('go').disabled = true; dit('Préparation du fichier…');
+  try { const q = await demande({ type: 'export', quoi: w, nom: s.name.trim() || 'Logo', layout: s.layout, corps: hex(s.bodyc) }); if (!q.ok) dit('Ce réglage donne une forme que les logiciels pourraient refuser. Change un peu la hauteur, puis réessaie.'); else await enregistre(`${fichier()}_${{ all: 'complet', body: 'corps', lid: 'couvercle', key: 'cles' }[w] || (w[0] === 'b' ? 'corps_' : 'couvercle_') + (+w[1] + 1)}.step`, q.text, dit); }
+  catch (e) { console.error(e); dit('L\'export n\'a pas abouti. Change un réglage puis réessaie.'); } $('go').disabled = !D;
+}
+
+// --- mes créations ---
+function garde() {
+  if (!D) return toast('Termine d\'abord ta création : l\'aperçu doit s\'afficher.'); const l = lire('enseigne-projets', []), id = cur[mode] && l.some(p => p.id === cur[mode]) ? cur[mode] : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), i = l.findIndex(p => p.id === id);
+  const p = { id, mode, nom: s.name.trim() || 'Logo', date: Date.now(), prix: C && !C.erreur ? C.ttc : 0, taille: `${Math.round(D.width)} × ${Math.round(D.height)} mm`, vue: V?.photo() || '', s: photo() }; if (i >= 0) l.splice(i, 1); l.unshift(p);
+  if (!ecrire('enseigne-projets', l)) return toast('Plus assez de place dans ce navigateur. Supprime quelques créations.'); cur[mode] = id; save(); toast(i >= 0 ? 'Création mise à jour.' : 'Création enregistrée.');
+}
+function liste() { const l = lire('enseigne-projets', []); $('list').innerHTML = l.map(p => `<article><img alt="" src="${/^data:image\/jpeg;base64,[\w+/=]+$/.test(p.vue) ? p.vue : 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}"><div><b>${esc(p.nom)}</b><span class="note">${p.mode === 'logo' ? 'Logo, ' : ''}${esc(p.taille)}${+p.prix ? `, ${eur(+p.prix)}` : ''}</span><div class="two"><button class="b main" data-a="ouvre" data-i="${esc(p.id)}">Ouvrir</button><button class="b" data-a="copie" data-i="${esc(p.id)}">Copier</button><button class="b" data-a="jette" data-i="${esc(p.id)}">Effacer</button></div></div></article>`).join('') || '<p>Rien ici pour l\'instant. Touche « Enregistrer » pour garder une création et la retrouver plus tard.</p>'; $('backup').disabled = !l.length; }
+function action(b) {
+  const l = lire('enseigne-projets', []), i = l.findIndex(p => p.id === b.dataset.i), p = l[i]; if (!p) return;
+  if (b.dataset.a === 'ouvre') { if (mode !== p.mode) change(p.mode); note(true); const bed = s.bed; Object.assign(s, p.mode === 'logo' ? LOGO : DEF, p.s, { bed, roles: { ...p.s.roles } }); cur[mode] = p.id; if (mode === 'prenom') { if (!catOf(s.font)) s.font = DEF.font; cat = catOf(s.font); polices(); } else openLogo(s.src, s.name); $('lib').close(); tout(); toast(`${p.nom} est ouvert.`); }
+  else if (b.dataset.a === 'copie') { l.splice(i, 0, { ...p, id: Date.now().toString(36) + 'c', nom: `${p.nom} (copie)`.slice(0, 60), date: Date.now() }); ecrire('enseigne-projets', l) ? liste() : $('libmsg').textContent = 'Plus assez de place dans ce navigateur.'; }
+  else if (b.textContent !== 'Sûr ?') { b.textContent = 'Sûr ?'; setTimeout(() => { if (b.isConnected) b.textContent = 'Effacer'; }, 3000); }
+  else { l.splice(i, 1); ecrire('enseigne-projets', l); if (cur[p.mode] === p.id) cur[p.mode] = ''; liste(); }
+}
+
+// --- démarrage ---
+function start(h) {
+  Object.assign(st.prenom, lire('enseigne', {})); Object.assign(st.logo, lire('enseigne-logo', {})); const e = lire('enseigne-etat', {}); Object.assign(P, lire('enseigne-tarifs', {}));
+  if (!localStorageVu()) for (const k in st) st[k].bed = 330; // ancienne version : passe au plateau de l'A2L
+  if (h?.prenom) { Object.assign(st.prenom, h.prenom); Object.assign(st.logo, h.logo); Object.assign(P, h.P); Object.assign(e, h.e); }
+  mode = e.mode === 'logo' ? 'logo' : 'prenom'; Object.assign(cur, e.cur); if (STEPS.some(x => x[0] === e.step)) step = e.step; s = st[mode]; if (!catOf(st.prenom.font)) st.prenom.font = DEF.font; cat = catOf(st.prenom.font);
+  build(); polices(); va(step); tarifs(); marks(); tout(); note(true); openLogo(st.logo.src, st.logo.name);
+  apercu($('stage'), () => ({ s, on, vue: view }), m => $('wait').textContent = m).then(v => { V = v; if (v) { $('wait').remove(); v.set(D); } });
+}
+function localStorageVu() { try { const v = localStorage.getItem('enseigne-v'); localStorage.setItem('enseigne-v', '2'); return v; } catch { return '2'; } }
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...st, P, e: { mode, step, cur } })); if (hot?.ready) hot.ready(start); else start(hot?.data);

@@ -1,0 +1,22 @@
+// Géométrie en arrière-plan : la page reste fluide pendant le calcul.
+const surFil = typeof importScripts === 'function';
+if (surFil) importScripts('vendor/opentype.min.js', 'vendor/clipper.js', 'vendor/earcut.min.js', 'geo.js');
+self.Atelier = (() => {
+  const polices = new Map(); let dernier = null;
+  const police = async k => { if (!polices.has(k)) { const r = await fetch(`fonts/${k}.woff`); if (!r.ok) throw Error('police'); polices.set(k, opentype.parse(await r.arrayBuffer())); } return polices.get(k); };
+  const tri = (o, trous) => { const plat = [], h = []; let n = o.length; for (const p of o) plat.push(p[0], p[1]); for (const t of trous) { h.push(n); n += t.length; for (const p of t) plat.push(p[0], p[1]); } const i = earcut(plat, h), r = []; for (let k = 0; k < i.length; k += 3) r.push([i[k], i[k + 1], i[k + 2]]); return r; };
+  async function traite(m) {
+    if (m.type === 'dessin') {
+      const d = Enseigne.design(m.o.art ? null : await police(m.o.font), m.texte, m.o); dernier = null;
+      if (d.miss.length || d.empty || !d.parts.length || !d.ok) return { miss: d.miss, empty: d.empty || !d.parts?.length, ok: d.ok };
+      dernier = d; const { miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w } = d;
+      return { ok: true, miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, parts: d.parts.map(p => { const q = Enseigne.mesh(p.B, tri); return { kind: p.kind, i: p.i, pos: new Float32Array(q.pos), nor: new Float32Array(q.nor) }; }) };
+    }
+    if (m.type === 'export') {
+      if (!dernier) throw Error('vide'); const w = m.quoi, corps = p => p.kind === 'black' || p.kind === 'white';
+      return Enseigne.exportStep(dernier, m.nom, p => w === 'all' || (w === 'body' ? corps(p) : w === 'lid' || w === 'key' ? p.kind === w : p.i === +w[1] && (w[0] === 'b' ? corps(p) : p.kind === 'lid')), m.layout, m.corps, [.97, .97, .95]);
+    }
+  }
+  return { traite };
+})();
+if (surFil) onmessage = async e => { const { id, m } = e.data; try { const r = await Atelier.traite(m); postMessage({ id, r }, r.parts ? r.parts.flatMap(p => [p.pos.buffer, p.nor.buffer]) : []); } catch (x) { postMessage({ id, err: String(x?.message || x) }); } };

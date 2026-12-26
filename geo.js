@@ -505,6 +505,6 @@ const Enseigne = (() => {
     }
     return { ok: put.every(q => q.B.ok), text: step(name, put) };
   }
-  return { design, mesh, exportStep, SYMBOLS: Object.keys(SYMBOLS) };
+  return { design, mesh, exportStep, SYMBOLS: Object.keys(SYMBOLS), symbol: k => SYMBOLS[k]() };
 })();
 if (typeof module !== 'undefined') module.exports = Enseigne;

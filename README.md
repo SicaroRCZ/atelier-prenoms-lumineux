@@ -1,24 +1,27 @@
 # Atelier prénoms lumineux
 
-Application web pour créer un prénom ou un logo lumineux à imprimer en 3D : aperçu 3D, prix, découpe selon le plateau et export STEP.
+Application web pour créer un prénom ou un logo lumineux à imprimer en 3D : aperçu 3D, prix de vente, découpe selon le plateau et export STEP.
 
-## Utiliser
+**Ouvrir l'application :** https://sicarorcz.github.io/atelier-prenoms-lumineux/
 
-C'est un site statique, sans installation ni compilation. Pour l'essayer sur ton PC :
+## Fichiers
+
+- `index.html`, `style.css`, `app.js` : interface en six étapes
+- `prix.js` : tarifs de départ et calcul du prix
+- `catalogue.js` : polices, styles, formes, symboles, couleurs et modèles
+- `geo.js` : géométrie, découpe et export STEP
+- `worker.js`, `moteur.js` : calcul en arrière-plan
+- `vue3d.js` : aperçu 3D
+- `trace.js` : conversion d'une image de logo en contours
+- `vignettes.js` : dessins des boutons, générés à partir de `geo.js`
+- `fonts/`, `vendor/`, `licences/` : polices, bibliothèques et leurs licences
+
+## Essayer sur ton PC
 
 ```
 python -m http.server 8000
 ```
 
-puis ouvre http://localhost:8000. Ouvrir `index.html` par un double-clic ne suffit pas, car le navigateur bloque alors le chargement des polices.
+puis ouvre http://localhost:8000. Un double-clic sur `index.html` ne suffit pas.
 
-## Fichiers
-
-- `index.html` : interface, réglages et aperçu 3D
-- `geo.js` : géométrie, découpe et export STEP
-- `trace.js` : conversion d'une image de logo en contours
-- `fonts/` : polices proposées
-- `vendor/` : three.js, opentype.js et Clipper
-- `licences/` : licences des polices et des bibliothèques
-
-Les réglages, les tarifs et le logo importé restent dans le navigateur. Rien n'est envoyé sur un serveur.
+Les créations, les tarifs et les logos restent dans le navigateur. Rien n'est envoyé sur un serveur.
