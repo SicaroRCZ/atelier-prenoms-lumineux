@@ -9,8 +9,9 @@ export async function apercu(box, etat, raté) {
   const deskM = new T.MeshStandardMaterial({ color: 0xc9a88f, roughness: .8 }), desk = new T.Mesh(new T.PlaneGeometry(6000, 6000), deskM); desk.rotation.x = -Math.PI / 2; desk.receiveShadow = true; sc.add(desk);
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#fff'); gr.addColorStop(.35, '#777'); gr.addColorStop(1, '#000'); cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
   const haloM = new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), halo = new T.Mesh(new T.PlaneGeometry(1, 1), haloM); halo.rotation.x = -Math.PI / 2; halo.position.y = .3; sc.add(halo);
-  const bm = new T.MeshStandardMaterial({ roughness: .65 }), wm = new T.MeshStandardMaterial({ color: '#f6f4ee', roughness: .5 }), U = { t: { value: 0 }, mode: { value: 0 }, an: { value: 0 }, a: { value: new T.Color() }, b: { value: new T.Color() }, x0: { value: 0 }, w: { value: 1 } }, lm = new T.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `
-    varying vec2 p; uniform float t,mode,an,x0,w; uniform vec3 a,b;
+  const bandeD = new Uint8Array(128 * 4).fill(255), bandeT = new T.DataTexture(bandeD, 128, 1); bandeT.colorSpace = T.SRGBColorSpace; bandeT.magFilter = bandeT.minFilter = T.LinearFilter; bandeT.needsUpdate = true; let bande = null; // couleurs venues de l'étape Code LED
+  const bm = new T.MeshStandardMaterial({ roughness: .65 }), wm = new T.MeshStandardMaterial({ color: '#f6f4ee', roughness: .5 }), U = { t: { value: 0 }, mode: { value: 0 }, an: { value: 0 }, a: { value: new T.Color() }, b: { value: new T.Color() }, tx: { value: bandeT }, x0: { value: 0 }, w: { value: 1 } }, lm = new T.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `
+    varying vec2 p; uniform float t,mode,an,x0,w; uniform vec3 a,b; uniform sampler2D tx;
     vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);}
     float rnd(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
     void main(){
@@ -20,13 +21,15 @@ export async function apercu(box, etat, raté) {
       if(an==1.)k=.35+.65*(.5+.5*sin(t*1.8));
       if(an==3.)k=.3+.7*step(.5,fract(u*w/36.-t*.9));
       if(an==4.){vec2 g=floor(p/9.);k=.45+.55*pow(.5+.5*sin(t*(1.5+3.*rnd(g))+6.28*rnd(g+7.)),2.);}
+      if(an==5.){c=texture2D(tx,vec2(u,.5)).rgb;k=1.;}
       gl_FragColor=vec4(c*k,1.);
       #include <colorspace_fragment>
     }` }), km = new T.MeshStandardMaterial({ color: '#c96f3b', roughness: .6 }), grp = new T.Group(); let items = []; sc.add(grp);
   const still = matchMedia('(prefers-reduced-motion:reduce)');
-  const tint = () => { U.a.value.set(s.glowc); U.b.value.set(s.glow2); U.mode.value = { uni: 0, grad: 1, rgb: 2 }[s.light] || 0; U.an.value = still.matches ? 0 : { breathe: 1, flow: 2, chase: 3, twinkle: 4 }[s.anim] || 0; U.x0.value = d.bounds[0]; U.w.value = d.width; };
+  const tint = () => { U.a.value.set(s.glowc); U.b.value.set(s.glow2); U.mode.value = { uni: 0, grad: 1, rgb: 2 }[s.light] || 0; U.an.value = bande ? 5 : still.matches ? 0 : { breathe: 1, flow: 2, chase: 3, twinkle: 4 }[s.anim] || 0; U.x0.value = d.bounds[0]; U.w.value = d.width; };
   const VW = { front: [-.42, .2, 0], open: [2.55, .32, 1], back: [2.75, .03, 0], split: [2.7, .5, 1] }; let yaw = -.42, pit = .2, ex = 0, goal = null, d = null, queued = 0;
   let zoom = 1;
+  const peintBande = () => { const l = bande(), n = l.length, m = [0, 0, 0]; for (let i = 0; i < 128; i++) { const q = i / 127 * (n - 1), j = Math.floor(q), f = q - j, a = l[j], b = l[Math.min(n - 1, j + 1)]; for (let c = 0; c < 3; c++) { const v = a[c] + (b[c] - a[c]) * f; bandeD[i * 4 + c] = v; m[c] += v / 128; } } bandeT.needsUpdate = true; haloM.color.setRGB(...m.map(v => v / 255), T.SRGBColorSpace).multiplyScalar(on ? .2 : 0); };
   const frame = () => {
     queued = 0; ({ s, on, vue } = etat());
     if (goal) { const k = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : .16; yaw += (goal[0] - yaw) * k; pit += (goal[1] - pit) * k; ex += (goal[2] - ex) * k; if (Math.abs(goal[0] - yaw) + Math.abs(goal[1] - pit) + Math.abs(goal[2] - ex) < .003) goal = null; else ask(); }
@@ -37,6 +40,7 @@ export async function apercu(box, etat, raté) {
       const cy = d.height * .42, cz = -d.depth / 2 - ex * 30;
       cam.position.set(Math.sin(yaw) * Math.cos(pit) * dist, cy + Math.sin(pit) * dist, cz + Math.cos(yaw) * Math.cos(pit) * dist); cam.lookAt(0, cy, cz);
     }
+    if (d && on && bande) peintBande();
     if (d && on && U.an.value) { U.t.value = performance.now() / 1000 % 1000; if (!document.hidden) ask(); }
     R.render(sc, cam);
   }, ask = () => { if (!queued) queued = requestAnimationFrame(frame); };
@@ -61,6 +65,7 @@ export async function apercu(box, etat, raté) {
     photo() { // vignette pour « Mes créations »
       const y = yaw, p = pit, e = ex, z = zoom, g = goal; yaw = -.42; pit = .2; ex = 0; zoom = 1; goal = null; frame(); const c = document.createElement('canvas'); c.width = 280; c.height = 180; const q = R.domElement, k = Math.max(280 / q.width, 180 / q.height); c.getContext('2d').drawImage(q, (280 - q.width * k) / 2, (180 - q.height * k) / 2, q.width * k, q.height * k); yaw = y; pit = p; ex = e; zoom = z; goal = g; ask(); return c.toDataURL('image/jpeg', .72);
     },
+    bande(f) { if (f === bande) return; bande = f; this.paint(); },
     go(v) { zoom = 1; goal = [...VW[v]]; const t = Math.PI * 2; yaw = ((yaw + Math.PI) % t + t) % t - Math.PI; if (goal[0] - yaw > Math.PI) yaw += t; ask(); }
   };
   // un doigt ou la souris tourne, deux doigts ou la molette zooment, double-clic remet d'aplomb

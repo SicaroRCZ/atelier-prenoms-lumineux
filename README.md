@@ -1,15 +1,16 @@
 # Atelier prénoms lumineux
 
-Application web pour créer un prénom ou un logo lumineux à imprimer en 3D : aperçu 3D, prix de vente, découpe selon le plateau et export STEP.
+Application web pour créer un prénom ou un logo lumineux à imprimer en 3D : aperçu 3D, prix de vente, découpe selon le plateau, export STEP et programme ESP32 pour les LED.
 
 **Ouvrir l'application :** https://sicarorcz.github.io/atelier-prenoms-lumineux/
 
 ## Fichiers
 
-- `index.html`, `style.css`, `app.js` : interface en six étapes
+- `index.html`, `style.css`, `app.js` : interface en sept étapes
 - `prix.js` : tarifs de départ et calcul du prix
 - `catalogue.js` : polices, styles, formes, symboles, couleurs et modèles
 - `geo.js` : géométrie, découpe et export STEP
+- `led.js` : programme ESP32 des LED, animations, schéma et montage
 - `worker.js`, `moteur.js` : calcul en arrière-plan
 - `vue3d.js` : aperçu 3D
 - `trace.js` : conversion d'une image de logo en contours

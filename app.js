@@ -3,11 +3,12 @@ import { TARIFS, ETSY, calcul } from './prix.js';
 import V2D from './vignettes.js';
 import { demande } from './moteur.js';
 import { apercu } from './vue3d.js';
+import { CARTES, EFFETS, config, gabarit, applique, lis, verifie, couleur, allure, rgb, schema, materiel } from './led.js';
 
 const $ = i => document.getElementById(i), $$ = q => document.querySelectorAll(q), fr = (v, n = 2) => String(+v.toFixed(n)).replace('.', ','), eur = v => v.toFixed(2).replace('.', ',') + ' €';
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, ecrire = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { return false; } };
-const STEPS = [['creer', 'Créer', 'M4 20l4-1L19 8l-3-3L5 16z'], ['style', 'Style', 'M12 3l2.6 6 6.4.5-5 4.200 1.600 6.300L12 16.600 6.400 20l1.600-6.300-5-4.200L9.400 9z'], ['couleurs', 'Couleurs', 'M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z'], ['taille', 'Taille', 'M4 14V4h10M20 10v10H10M4 4l16 16'], ['prix', 'Prix', 'M17 6.500A7 7 0 1 0 17 17.500M4 10.500h9M4 13.500h9'], ['fichiers', 'Fichier', 'M12 4v11M7 11l5 5 5-5M5 20h14']];
+const STEPS = [['creer', 'Créer', 'M4 20l4-1L19 8l-3-3L5 16z'], ['style', 'Style', 'M12 3l2.6 6 6.4.5-5 4.200 1.600 6.300L12 16.600 6.400 20l1.600-6.300-5-4.200L9.400 9z'], ['couleurs', 'Couleurs', 'M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z'], ['taille', 'Taille', 'M4 14V4h10M20 10v10H10M4 4l16 16'], ['prix', 'Prix', 'M17 6.500A7 7 0 1 0 17 17.500M4 10.500h9M4 13.500h9'], ['fichiers', 'Fichier', 'M12 4v11M7 11l5 5 5-5M5 20h14'], ['code', 'Code LED', 'M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 4l-3 16']];
 
 // --- état : deux espaces indépendants, un seul jeu de tarifs ---
 const st = { prenom: { ...DEF }, logo: { ...LOGO } }, P = { ...TARIFS };
@@ -55,7 +56,7 @@ function build() {
   clic('mode', change); clic('cats', k => { cat = k; $('find').value = ''; polices(); }); $('find').oninput = polices;
   clic('style', v => { if (v === 'contour' && s.spacing === 0) s.spacing = 8; else if (v === 'plein' && s.spacing === 8) s.spacing = 0; s.style = v; tout(); });
   for (const id of ['shape', 'symbol', 'symPos', 'decor']) clic(id, v => { s[id] = v; update(); });
-  for (const id of ['light', 'anim']) clic(id, v => { s[id] = v; peins(); });
+  for (const id of ['light', 'anim']) clic(id, v => { s[id] = v; s.ledEff = -1; peins(); });
   clic('layout', v => { s.layout = v; labels(); save(); });
   $('fonts').onclick = e => { const b = e.target.closest('button'); if (b) { s.font = b.dataset.f; update(); } };
   $('name').oninput = e => { s.name = e.target.value; update(); }; $('name').onfocus = e => { if (e.target.value === 'Nathan') e.target.select(); };
@@ -67,7 +68,7 @@ function build() {
     $(id).innerHTML = l.map(([c, n]) => `<button data-s="${c}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('') + `<input type="color" id="i-${id}" aria-label="Autre couleur" title="Autre couleur">`;
     clic(id, c => { s[id] = c; peins(); }); $('i-' + id).oninput = e => { s[id] = e.target.value; peins(); };
   }
-  const porte = m => { for (const k of LOOK) s[k] = k in m ? m[k] : DEF[k]; cat = catOf(s.font); polices(); tout(); };
+  const porte = m => { for (const k of LOOK) s[k] = k in m ? m[k] : DEF[k]; s.ledEff = -1; cat = catOf(s.font); polices(); tout(); };
   clic('models', k => porte(MODELS.find(m => m[0] === k)[1])); $('lucky').onclick = () => porte(hasard());
   $('undo').onclick = () => saute(-1); $('redo').onclick = () => saute(1);
   addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) && document.activeElement.type !== 'range') return; const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); saute(k === 'y' || e.shiftKey ? 1 : -1); } });
@@ -89,7 +90,7 @@ function build() {
   $('qty').oninput = e => { s.qty = Math.min(999, Math.max(1, Math.round(nb(e.target.value)))); save(); money(); note(); }; $('qty').onblur = () => $('qty').value = s.qty;
   $('etsy').onclick = () => { Object.assign(P, ETSY); tarifs(); }; $('direct').onclick = () => { P.frais = P.fixe = 0; tarifs(); };
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('quote').textContent); toast('Devis copié.'); } catch { getSelection().selectAllChildren($('quote')); toast('Le texte est sélectionné, copie-le.'); } };
-  $('go').onclick = exporter;
+  $('go').onclick = exporter; lumiere();
   // mes créations
   $('keep').onclick = garde; $('open').onclick = () => { liste(); $('lib').showModal(); }; $('close').onclick = () => $('lib').close(); $('lib').onclick = e => { if (e.target === $('lib')) $('lib').close(); };
   $('list').onclick = e => { const b = e.target.closest('button'); if (b) action(b); };
@@ -103,7 +104,7 @@ function hasard() {
   if (m.style === 'contour') m.spacing = 8; if (m.shape !== 'silhouette' && m.style !== 'negatif') m.decor = si(.4, () => un(cle(DECORS)), '');
   const f = si(.5, () => un(SLIDERS.forme), null); if (f) m[f[0]] = Math.round((f[2] + Math.random() * (f[3] - f[2])) * .6 / f[4]) * f[4]; return m;
 }
-function va(k) { step = k; $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = i === STEPS.length - 1; if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); }
+function va(k) { step = k; $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = i === STEPS.length - 1; if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][0] === 'code' ? 'code LED' : STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); led(); }
 function change(m) { if (m === mode) return; note(true); save(); mode = m; s = st[m]; view = 'front'; V?.go(view); if (m === 'logo') zones(); fleches(); tout(); }
 
 // --- polices : une famille se charge quand on l'ouvre ---
@@ -111,7 +112,7 @@ const faces = new Map(); const face = k => { if (!faces.has(k)) { const f = new 
 function polices() { const q = $('find').value.trim().toLowerCase(), l = q ? FONTS.filter(f => f[1].toLowerCase().includes(q) || f[0].includes(q)) : CATS[cat]; press($('cats'), b => !q && b.dataset.s === cat); $('fonts').innerHTML = l.map(([k, n]) => `<button data-f="${k}"><b style="font-family:'e-${k}',sans-serif"></b><span>${n}</span></button>`).join('') || '<p class="note">Aucune police à ce nom.</p>'; l.forEach(f => face(f[0])); labels(); }
 
 // --- affichage des réglages ---
-function tout() { $('name').value = st.prenom.name; for (const r of ALL) { $('i-' + r[0]).value = s[r[0]] ?? 0; $('o-' + r[0]).textContent = fr(s[r[0]] ?? 0) + ' ' + r[5]; } for (const k of ['base', 'vents', 'under', 'frame', 'split']) $('i-' + k).checked = !!s[k]; $('bed').value = s.bed; $('p-hours').value = s.hours ? fr(s.hours) : ''; $('qty').value = s.qty || 1; V?.paint(); update(); }
+function tout() { if (!s.ledCode) s.ledCode = String(10000000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000000); $('name').value = st.prenom.name; for (const r of ALL) { $('i-' + r[0]).value = s[r[0]] ?? 0; $('o-' + r[0]).textContent = fr(s[r[0]] ?? 0) + ' ' + r[5]; } for (const k of ['base', 'vents', 'under', 'frame', 'split']) $('i-' + k).checked = !!s[k]; $('bed').value = s.bed; $('p-hours').value = s.hours ? fr(s.hours) : ''; $('qty').value = s.qty || 1; V?.paint(); update(); }
 function labels() {
   const logo = mode === 'logo'; press($('mode'), b => b.dataset.s === mode); $$('[data-only]').forEach(e => e.hidden = e.dataset.only !== mode);
   for (const id in FAMS) if (vu[id] !== s[id]) { vu[id] = s[id]; if (fam[id] !== 'Tout' || !s[id]) fam[id] = Object.keys(FAMS[id]).find(f => FAMS[id][f].some(x => x[0] === s[id])) || fam[id] || Object.keys(FAMS[id])[0]; }
@@ -130,7 +131,7 @@ function familles() { // montre les vignettes de la famille ouverte
   for (const [k, n] of plat(STYLES)) if (STYLES_LOGO[k]) $('style').querySelector(`[data-s=${k}] span`).textContent = logo ? STYLES_LOGO[k] : n;
 }
 function marks() { $$('#views [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view)); $('led').setAttribute('aria-pressed', on); }
-function peins() { labels(); save(); V?.paint(); note(); }
+function peins() { labels(); save(); led(); V?.paint(); note(); }
 function dis(t, bad) { $('msg').textContent = t; $('msg').hidden = !t; $('msg').classList.toggle('bad', !!bad); }
 
 // --- calcul : une seule demande à la fois, toujours la plus récente ---
@@ -164,7 +165,7 @@ function resultat() {
   const opts = [['all', 'Tout'], ['body', 'Corps et façade'], ['lid', 'Couvercle'], ...(n > 1 ? [...Array.from({ length: n }, (_, i) => ['b' + i, `Corps, morceau ${i + 1}`]), ...Array.from({ length: n }, (_, i) => ['l' + i, `Couvercle, morceau ${i + 1}`]), ...(D.keys ? [['key', 'Clés d\'assemblage']] : [])] : [])];
   if (D && !opts.some(o => o[0] === s.what)) s.what = 'all'; $('what').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join(''); $('what').value = s.what;
   $('layers').textContent = `Les deux couleurs se mélangent seulement sur les ${fr(s.black + .8)} premiers millimètres. Garde des couches de 0,2 mm à cet endroit, puis passe à 0,12 mm pour de beaux côtés.`;
-  V?.set(D); money();
+  V?.set(D); money(); led();
 }
 
 // --- prix ---
@@ -228,6 +229,82 @@ async function exporter() {
   catch (e) { console.error(e); dit('L\'export n\'a pas abouti. Change un réglage puis réessaie.'); } $('go').disabled = !D;
 }
 
+// --- code de la lumière ---
+const REG = [['ledVit', 'Vitesse', 1, 100, 1, '%'], ['ledLum', 'Luminosité', 5, 100, 1, '%'], ['ledMa', 'Courant maximum du ruban', 100, 1500, 50, 'mA', ' ']];
+let codeVu = '', bandeRaf = 0, ledT = 0, ledAvant = 0;
+const cfg = () => config(s, D ? Math.max(.1, Math.ceil(D.area / 2500) / 10) : 0, D?.width);
+const programme = c => s.ledSrc ? applique(s.ledSrc, c) : gabarit(c);
+function lumiere() {
+  $('r-led').innerHTML = REG.map(row).join(''); const ok = v => { Object.assign(s, v); peins(); }, clic = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) f(b.dataset.s); });
+  for (const r of REG) $('i-' + r[0]).oninput = e => ok({ [r[0]]: +e.target.value });
+  $('ledEff').innerHTML = EFFETS.map((e, i) => `<button data-s="${i}">${e[0]}</button>`).join(''); clic('ledEff', v => ok({ ledEff: +v }));
+  for (const k of ['glowc', 'glow2']) $('l-' + k).oninput = e => ok({ [k]: e.target.value });
+  $('ledCarte').innerHTML = Object.entries(CARTES).map(([k, c]) => `<option value="${k}">${c.nom}</option>`).join('');
+  $('ledCarte').onchange = e => { const c = CARTES[e.target.value]; ok({ ledCarte: e.target.value, ledPin: c.led, ledBtn: s.ledBtn < 0 ? -1 : c.bouton }); };
+  $('ledPin').onchange = e => { const v = +e.target.value; ok({ ledPin: v, ...(v === s.ledBtn ? { ledBtn: s.ledPin } : {}) }); }; $('ledBtn').onchange = e => { const v = +e.target.value; ok({ ledBtn: v }); };
+  for (const [k, max] of [['ledN', 1000], ['ledRang', 50]]) { $(k).oninput = e => { const v = parseInt(e.target.value); ok({ [k]: v > 0 ? Math.min(max, v) : 0 }); }; $(k).onblur = led; }
+  $('ledOrdre').onchange = e => ok({ ledOrdre: e.target.value }); $('ledOff').onchange = e => ok({ ledOff: +e.target.value });
+  for (const k of ['ledInv', 'ledWifi']) $(k).onchange = e => ok({ [k]: e.target.checked });
+  $('ledNom').oninput = e => ok({ ledNom: e.target.value.replace(/["\\]/g, '') }); $('ledNom').onblur = $('ledCode').onblur = led;
+  $('ledCode').oninput = e => { const v = e.target.value; if (/^[\x20-\x7e]{8,63}$/.test(v) && !/["\\]/.test(v)) ok({ ledCode: v }); else $('wifinote').textContent = 'Il faut 8 caractères au minimum, sans accent ni guillemet.'; };
+  clic('ledAlim', v => ok({ ledAlim: v, ...(v === 'usb' && s.ledMa > 500 ? { ledMa: 500 } : {}) }));
+  // éditeur : une ligne de réglage changée à la main remet les boutons à jour
+  const src = $('src'); let ct = 0;
+  const cale = () => { $('color').style.transform = `translate(${-src.scrollLeft}px,${-src.scrollTop}px)`; $('nums').style.transform = `translateY(${-src.scrollTop}px)`; }; src.onscroll = cale;
+  src.oninput = () => { codeVu = src.value; colorie(codeVu); clearTimeout(ct); ct = setTimeout(relis, 350); }; src.onblur = () => { clearTimeout(ct); relis(); led(); };
+  src.onkeydown = e => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); src.setRangeText('  ', src.selectionStart, src.selectionEnd, 'end'); src.oninput(); } };
+  const relis = () => { if (codeVu === programme(cfg())) return etatCode(codeVu); const { set } = lis(codeVu, cfg()); Object.assign(s, set); s.ledSrc = ''; const c = cfg(); if (gabarit(c) !== codeVu) s.ledSrc = codeVu; peins(); };
+  $('codeback').onclick = () => { s.ledSrc = ''; peins(); toast('Programme d\'origine remis, avec tes réglages.'); };
+  $('ino').onclick = () => enregistre(`${fichier().replace(/^[^A-Za-z0-9]+/, '') || 'enseigne'}_led.ino`, programme(cfg()), m => $('inomsg').textContent = m);
+  $('codecopy').onclick = async () => { try { await navigator.clipboard.writeText(programme(cfg())); toast('Code copié.'); } catch { src.focus(); src.select(); toast('Le code est sélectionné, copie-le.'); } };
+}
+const MOTS = /(\/\/.*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(#\w+)|\b(const|int|bool|char|float|void|return|if|else|for|switch|case|default|struct|static|unsigned|long|true|false|uint8_t|uint32_t|String|static_assert)\b|\b(0x[\da-fA-F]+|\d[\d.]*(?:f|u|UL)?)\b/g;
+function colorie(t) { // le HTML embarqué reste sans couleur
+  const e = x => x.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), peint = x => { let o = '', i = 0; for (const m of x.matchAll(MOTS)) { o += e(x.slice(i, m.index)) + `<i class="k${[1, 2, 3, 4, 5].find(k => m[k] !== undefined)}">${e(m[0])}</i>`; i = m.index + m[0].length; } return o + e(x.slice(i)); };
+  const [a, ...z] = t.split('R"HTML('), q = z.join('R"HTML('), j = q.indexOf(')HTML"');
+  $('color').innerHTML = (z.length && j >= 0 ? peint(a) + 'R"HTML(' + e(q.slice(0, j)) + ')HTML"' + peint(q.slice(j + 6)) : peint(t)) + '\n'; $('nums').textContent = Array.from({ length: t.split('\n').length }, (_, i) => i + 1).join('\n');
+}
+function etatCode(t) { const { bad } = lis(t, cfg()), v = verifie(t) || (bad.length ? `Valeur absente ou hors limites : ${bad.join(', ')}. Les boutons ne la suivent plus.` : ''); $('codemsg').textContent = v || (s.ledSrc ? 'Programme modifié à la main. Les réglages du haut continuent de s\'y écrire. L\'IDE Arduino fera la vérification complète.' : ''); $('codemsg').classList.toggle('bad', !!v); }
+const mets = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v; };
+function led() { // remet toute l'étape à jour
+  const ici = step === 'code'; V?.bande(ici ? bande3d : null); if (!ici) { cancelAnimationFrame(bandeRaf); bandeRaf = 0; return; }
+  const c = cfg(), k = CARTES[c.carte], [, nc, bouge] = EFFETS[c.EFFET], usb = s.ledAlim === 'usb';
+  press($('ledEff'), b => +b.dataset.s === c.EFFET); $('lc1').hidden = nc < 1; $('lc2').hidden = nc < 2; $('ledcol').hidden = !nc; for (const x of ['glowc', 'glow2']) $('l-' + x).value = s[x];
+  $('i-ledMa').max = usb ? 500 : 1500; for (const r of REG) { $('i-' + r[0]).value = s[r[0]]; $('o-' + r[0]).textContent = `${s[r[0]]} ${r[5]}`; } document.querySelector('[data-k=ledVit]').hidden = !bouge;
+  document.querySelector('[data-k=ledMa] small').textContent = s.ledMa > 500 ? 'Attention : au-dessus de 500 mA, ça chauffe. Le PLA ramollit vers 55 °C, garde l\'intérieur sous 45 °C.' : 'La carte baisse la lumière toute seule pour ne pas dépasser.'; document.querySelector('[data-k=ledMa] small').classList.toggle('bad', s.ledMa > 500);
+  $('ledCarte').value = c.carte; const op = (l, v) => [...new Set([...l, v])].filter(x => x >= 0).sort((a, b) => a - b).map(x => `<option value="${x}">GPIO ${x}</option>`).join('');
+  $('ledPin').innerHTML = op(k.broches, s.ledPin); $('ledPin').value = s.ledPin; $('ledBtn').innerHTML = '<option value="-1">Aucun</option>' + op(k.broches.filter(x => x !== s.ledPin), s.ledBtn); $('ledBtn').value = s.ledBtn;
+  mets('ledN', c.NOMBRE_LED); $('ledNn').textContent = s.ledN ? 'Ton nombre. Vide la case pour revenir à l\'estimation.' : 'Estimation. Mets le vrai nombre après avoir coupé le ruban.'; mets('ledRang', c.NOMBRE_RANGEES);
+  $('ledOrdre').value = s.ledOrdre; $('ledOff').value = s.ledOff; if ($('ledOff').value === '') { $('ledOff').add(new Option(`Après ${s.ledOff} h`, s.ledOff)); $('ledOff').value = s.ledOff; } $('ledInv').checked = s.ledInv; $('ledWifi').checked = s.ledWifi; $('wifibox').hidden = !s.ledWifi; mets('ledNom', c.WIFI_NOM); mets('ledCode', s.ledCode); if (document.activeElement !== $('ledCode')) $('wifinote').textContent = 'Donne-le à la personne qui reçoit l\'enseigne.';
+  const t = programme(c); if (document.activeElement !== $('src') && t !== codeVu) { codeVu = t; const y = $('src').scrollTop, x = $('src').scrollLeft; $('src').value = t; colorie(t); $('src').scrollTop = y; $('src').scrollLeft = x; $('src').onscroll(); } etatCode(codeVu); $('codeback').hidden = !s.ledSrc;
+  press($('ledAlim'), b => b.dataset.s === s.ledAlim); $('schema').innerHTML = schema(c, s.ledAlim);
+  const li = (id, l) => $(id).innerHTML = l.map(x => `<li>${x}</li>`).join(''), par = Math.ceil(c.NOMBRE_LED / c.NOMBRE_RANGEES), n = D?.n || 1;
+  li('materiel', materiel(c, s.ledAlim).map(esc));
+  li('montage', ['Mets d\'abord le code dans la carte (partie suivante), puis débranche tout avant de souder.',
+    `Coupe le ruban aux traits de découpe : ${c.NOMBRE_RANGEES > 1 ? `${c.NOMBRE_RANGEES} bandes d'environ ${par} LED` : `une bande de ${c.NOMBRE_LED} LED`}. Colle-les dans le couvercle, tournées vers la façade.`,
+    ...(c.NOMBRE_RANGEES > 1 ? ['Pose une ligne sur deux dans l\'autre sens. Relie la fin de chaque ligne au début de la suivante : 5V à 5V, GND à GND, DOUT à DIN. Les flèches du ruban suivent le chemin.'] : ['Les flèches du ruban partent du côté de la carte.']), ...(n > 1 ? [`Ton enseigne est en ${n} morceaux : fais passer ces trois fils d'un morceau à l'autre avant de fermer.`] : []),
+    `Soude le 5V et le GND du ruban sur ${usb ? 'les broches 5V et GND de la carte' : 'l\'alimentation, avec le fusible sur le fil +. Relie aussi le 5V et le GND de la carte'}.`,
+    `Soude la résistance entre GPIO ${c.BROCHE_LED} et DIN, près du ruban. Garde ce fil court, 10 à 15 cm.`, 'Soude le condensateur entre 5V et GND, à l\'entrée du ruban. La bande claire sur le côté marque le moins, côté GND.',
+    ...(c.BROCHE_BOUTON >= 0 ? [`Relie le bouton entre GPIO ${c.BROCHE_BOUTON} et GND. Il n'a pas besoin de résistance.`] : []),
+    'Vérifie au multimètre que le 5V et le GND ne se touchent pas. Isole les soudures avec de la gaine.', usb ? 'Branche le chargeur, puis surveille les 2 premières heures. L\'intérieur doit rester sous 45 °C.' : 'Ne branche jamais l\'USB et l\'alimentation en même temps. Allume, puis surveille les 2 premières heures : l\'intérieur doit rester sous 45 °C.']);
+  li('flash', ['Installe l\'<b>IDE Arduino 2</b> depuis <a href="https://www.arduino.cc/en/software" target="_blank" rel="noopener">arduino.cc</a>.', 'À gauche, ouvre le <b>gestionnaire de cartes</b>, cherche « esp32 » et installe <b>esp32 par Espressif Systems</b>, version 3. L\'autre, « Arduino ESP32 Boards », ne convient pas.', 'Ouvre le <b>gestionnaire de bibliothèques</b> et installe <b>Adafruit NeoPixel</b>.',
+    'Exporte le code ici, puis ouvre le fichier .ino. L\'IDE propose de créer un dossier : accepte.', `Branche la carte. Dans <b>Outils &gt; Type de carte &gt; esp32</b>, choisis <b>${k.arduino}</b>, puis son port dans <b>Outils &gt; Port</b>.`,
+    ...(k.cdc ? ['Mets <b>Outils &gt; USB CDC On Boot</b> sur <b>Enabled</b>.'] : []), 'Clique sur la flèche <b>Téléverser</b>. La première fois, compte quelques minutes.', 'Quand c\'est fini, appuie sur le bouton RESET (ou EN) de la carte. Débranche, câble le ruban et rebranche.',
+    ...(s.ledWifi ? [`Sur ton téléphone, rejoins le Wi-Fi <b>${esc(c.WIFI_NOM)}</b> avec le code <b>${esc(c.WIFI_CODE)}</b>, puis ouvre <b>http://192.168.4.1</b>. Il n'y a pas d'internet sur ce Wi-Fi, c'est normal : reste connecté.`] : [])]);
+  li('aide', ['<b>Aucun port n\'apparaît :</b> change de câble, beaucoup ne font que charger. Sur un ESP32 DevKit, installe aussi le pilote CP210x ou CH340.', '<b>Le téléversement échoue :</b> garde BOOT appuyé, appuie sur RESET, relâche RESET puis BOOT, et recommence.', '<b>Rien ne s\'allume :</b> vérifie que le fil de données arrive sur DIN et pas DOUT, et que tous les GND sont reliés.', '<b>Les couleurs sont fausses :</b> change l\'ordre des couleurs, puis téléverse à nouveau.',
+    '<b>Les LED clignotent au hasard :</b> l\'ESP32 parle en 3,3 V et le ruban attend 5 V. Raccourcis le fil de données ou ajoute un convertisseur 74AHCT125.', '<b>La carte redémarre :</b> le chargeur est trop faible. Prends-en un de 2 A ou baisse le courant maximum.', '<b>Le dégradé est coupé :</b> corrige le nombre de LED et de lignes de ruban.', ...(c.carte === 's3' && usb ? ['<b>Pas de 5 V sur la broche 5V :</b> sur certaines cartes S3, il faut souder le pont IN-OUT au dos.'] : [])]);
+  if (!bandeRaf) { ledAvant = 0; bandeRaf = requestAnimationFrame(peintBande); }
+}
+const calme = matchMedia('(prefers-reduced-motion:reduce)');
+function colonnes() { const c = cfg(), n = Math.ceil(c.NOMBRE_LED / c.NOMBRE_RANGEES), a = rgb(s.glowc), b = rgb(s.glow2); return Array.from({ length: n }, (_, x) => couleur(c.EFFET, s.ledInv ? n - 1 - x : x, n, ledT, a, b)); }
+let colVues = null; const bande3d = () => colVues ||= colonnes();
+function peintBande(t) {
+  bandeRaf = step === 'code' ? requestAnimationFrame(peintBande) : 0; if (ledAvant && t - ledAvant < 30) return;
+  if (ledAvant && !calme.matches) ledT = (ledT + Math.min(.1, (t - ledAvant) / 1000) * allure(s.ledVit)) % 3600; else if (calme.matches) ledT = 2.3; ledAvant = t; colVues = colonnes();
+  const cv = $('bande'), w = Math.round(cv.clientWidth * devicePixelRatio), h = Math.round(44 * devicePixelRatio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const x = cv.getContext('2d'), p = w / colVues.length, r = Math.min(p * .38, h * .3); x.clearRect(0, 0, w, h);
+  colVues.forEach((c, i) => { x.fillStyle = `rgb(${c.map(v => Math.round(v)).join()})`; x.beginPath(); x.roundRect(p * (i + .5) - r, h / 2 - r, 2 * r, 2 * r, r * .35); x.fill(); });
+}
+
 // --- mes créations ---
 function garde() {
   if (!D) return toast('Termine d\'abord ta création : l\'aperçu doit s\'afficher.'); const l = lire('enseigne-projets', []), id = cur[mode] && l.some(p => p.id === cur[mode]) ? cur[mode] : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), i = l.findIndex(p => p.id === id);
@@ -250,7 +327,7 @@ function start(h) {
   if (h?.prenom) { Object.assign(st.prenom, h.prenom); Object.assign(st.logo, h.logo); Object.assign(P, h.P); Object.assign(e, h.e); }
   mode = e.mode === 'logo' ? 'logo' : 'prenom'; Object.assign(cur, e.cur); if (STEPS.some(x => x[0] === e.step)) step = e.step; s = st[mode]; if (!catOf(st.prenom.font)) st.prenom.font = DEF.font; cat = catOf(st.prenom.font);
   build(); polices(); va(step); tarifs(); marks(); tout(); note(true); openLogo(st.logo.src, st.logo.name);
-  apercu($('stage'), () => ({ s, on, vue: view }), m => $('wait').textContent = m).then(v => { V = v; if (v) { $('wait').remove(); v.set(D); } });
+  apercu($('stage'), () => ({ s, on, vue: view }), m => $('wait').textContent = m).then(v => { V = v; if (v) { $('wait').remove(); v.set(D); led(); } });
 }
 function localStorageVu() { try { const v = localStorage.getItem('enseigne-v'); localStorage.setItem('enseigne-v', '2'); return v; } catch { return '2'; } }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...st, P, e: { mode, step, cur } })); if (hot?.ready) hot.ready(start); else start(hot?.data);

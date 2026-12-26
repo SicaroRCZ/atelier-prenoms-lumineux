@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <title>Atelier prénoms lumineux</title>
 <meta name="description" content="Crée un prénom ou un logo lumineux à imprimer en 3D : aperçu 3D, prix de vente calculé et fichier STEP.">
-<meta name="claude:search" content="Atelier pour créer un prénom ou un logo lumineux à imprimer en 3D, en six étapes : création, style, couleurs, taille, prix, fichiers. Aperçu 3D, 111 polices, 37 styles lumineux, 36 formes de corps, 75 symboles, calcul du prix de vente avec filaments, électronique, temps et marge, créations enregistrées, export STEP pour Bambu Studio ou Fusion 360. Lampe prénom LED, lightbox, name sign generator.">
+<meta name="claude:search" content="Atelier pour créer un prénom ou un logo lumineux à imprimer en 3D, en sept étapes : création, style, couleurs, taille, prix, fichiers, code LED pour ESP32. Aperçu 3D, 111 polices, 37 styles lumineux, 36 formes de corps, 75 symboles, calcul du prix de vente avec filaments, électronique, temps et marge, créations enregistrées, export STEP pour Bambu Studio ou Fusion 360. Lampe prénom LED, lightbox, name sign generator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1d1512">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1512'/%3E%3Cpath d='M9 24 14 8h4l5 16h-4l-1-4h-4l-1 4z' fill='%23ffe2a8'/%3E%3C/svg%3E">
@@ -49,7 +49,7 @@
 <section data-step="couleurs">
 <h2>Lumière des LED</h2><div class="seg" id="light"><button data-s="uni">Une couleur</button><button data-s="grad">Dégradé</button><button data-s="rgb">Arc-en-ciel</button></div>
 <div class="sw" id="glowc"></div><div class="g" id="g2"><h3>Deuxième couleur</h3><div class="sw" id="glow2"></div></div>
-<h2>Animation</h2><div class="cats" id="anim"></div><p class="note">C'est un aperçu. L'animation réelle se choisit sur ton contrôleur, par exemple avec WLED.</p>
+<h2>Animation</h2><div class="cats" id="anim"></div><p class="note">C'est un aperçu. L'étape Code LED en fait un programme pour ta carte.</p>
 <h2>Plastique du corps</h2><div class="sw" id="bodyc"></div><p class="note">La façade lumineuse reste toujours en blanc.</p>
 </section>
 
@@ -78,7 +78,33 @@
 <div class="seg" id="layout"><button data-s="print">À plat, prêt à imprimer</button><button data-s="asm">Assemblé</button></div>
 <button class="b main" id="go" disabled>Télécharger le fichier STEP</button><p class="note" id="done" role="status"></p>
 <h2>Dans Bambu Studio</h2><ol><li>Ouvre le fichier. S'il demande de le charger comme un seul objet en plusieurs parties, réponds oui.</li><li>Donne le filament du corps aux volumes « noir » et au couvercle, et le blanc à la façade.</li><li id="layers"></li><li>Garde la façade contre le plateau, sans supports. Mets 3 parois, et 100 % de remplissage pour le couvercle.</li><li id="cuttip" hidden>Prénom coupé : pose les morceaux face contre table, pousse les clés dans leurs logements, puis mets le couvercle. Une goutte de colle rend la jointure définitive.</li></ol>
-<h2>Pour l'éclairage</h2><ul><li id="ledtip"></li><li>Le PLA ramollit vers 55 °C : limite le courant à 500 mA dans WLED, laisse les aérations libres et surveille les 2 premières heures.</li></ul>
+<h2>Pour l'éclairage</h2><ul><li id="ledtip"></li><li>Le PLA ramollit vers 55 °C : garde la limite de 500 mA réglée dans l'étape Code LED, laisse les aérations libres et surveille les 2 premières heures.</li></ul>
+</section>
+<section data-step="code">
+<h2>Animation</h2><canvas id="bande" height="44" role="img" aria-label="Aperçu du ruban"></canvas><div class="cats" id="ledEff"></div>
+<div class="two" id="ledcol"><label class="col" id="lc1">Couleur 1<input type="color" id="l-glowc"></label><label class="col" id="lc2">Couleur 2<input type="color" id="l-glow2"></label></div>
+<div id="r-led"></div>
+<details id="ledmat"><summary>Ma carte et mon ruban</summary><div class="g">
+<label class="g">Carte<select id="ledCarte"></select></label>
+<div class="n"><label for="ledPin">Fil de données</label><select id="ledPin"></select></div>
+<div class="n"><label for="ledN">Nombre de LED<small id="ledNn"></small></label><input id="ledN" inputmode="numeric"></div>
+<div class="n"><label for="ledRang">Lignes de ruban<small>Le ruban fait des allers-retours dans le couvercle.</small></label><input id="ledRang" inputmode="numeric"></div>
+<div class="n"><label for="ledOrdre">Ordre des couleurs<small>À changer si le rouge devient vert.</small></label><select id="ledOrdre"><option>GRB</option><option>RGB</option><option>BRG</option></select></div>
+<label class="c"><input type="checkbox" id="ledInv">Commencer par la droite</label></div></details>
+<details><summary>Bouton, téléphone et arrêt automatique</summary><div class="g">
+<div class="n"><label for="ledBtn">Bouton poussoir<small>Appui court : effet suivant. Appui long : marche ou arrêt.</small></label><select id="ledBtn"></select></div>
+<label class="c"><input type="checkbox" id="ledWifi">Réglages depuis un téléphone, en Wi-Fi</label>
+<div class="g" id="wifibox"><div class="n large"><label for="ledNom">Nom du Wi-Fi</label><input id="ledNom" maxlength="28" autocomplete="off"></div><div class="n large"><label for="ledCode">Code du Wi-Fi<small id="wifinote"></small></label><input id="ledCode" maxlength="63" autocomplete="off" spellcheck="false"></div></div>
+<div class="n"><label for="ledOff">Arrêt automatique</label><select id="ledOff"><option value="0">Jamais</option><option value="1">Après 1 h</option><option value="2">Après 2 h</option><option value="4">Après 4 h</option><option value="8">Après 8 h</option></select></div></div></details>
+<h2>Le programme</h2><p class="note">Tes réglages s'écrivent ici tout seuls. Tu peux aussi modifier le texte à la main.</p>
+<div id="edit"><pre id="nums" aria-hidden="true"></pre><div><pre id="color" aria-hidden="true"></pre><textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Programme de l'ESP32"></textarea></div></div>
+<p class="note" id="codemsg" role="status"></p>
+<button class="b main" id="ino">Exporter le code (.ino)</button><div class="two"><button class="b" id="codecopy">Copier le code</button><button class="b" id="codeback" hidden>Effacer mes modifications</button></div><p class="note" id="inomsg" role="status"></p>
+<h2>Le montage</h2><div class="seg" id="ledAlim"><button data-s="usb">Chargeur USB</button><button data-s="alim">Alimentation 5 V à part</button></div>
+<div id="schema"></div><h3>Ce qu'il te faut</h3><ul id="materiel"></ul>
+<h3>Étape par étape</h3><ol id="montage"></ol>
+<h2>Mettre le code dans la carte</h2><p class="note">À faire sur un PC, avec un câble USB qui transmet les données. Branche la carte seule, avant de câbler le ruban.</p><ol id="flash"></ol>
+<details><summary>Ça ne marche pas ?</summary><div><ul id="aide"></ul></div></details>
 </section>
 <button class="b main" id="next"></button>
 </div></div></main>
