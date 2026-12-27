@@ -22,7 +22,7 @@ const hist = { prenom: { l: [], i: -1 }, logo: { l: [], i: -1 } }; let ht = 0;
 const photo = () => ({ ...s, roles: { ...s.roles } }), pareil = (a, b) => Object.keys({ ...a, ...b }).every(k => k === 'what' || (k === 'roles' ? JSON.stringify(a[k] || {}) === JSON.stringify(b[k] || {}) : a[k] === b[k]));
 function note(vite) { clearTimeout(ht); const m = mode, f = () => { if (m !== mode) return; const h = hist[mode]; if (h.i >= 0 && pareil(h.l[h.i], s)) return; h.l = h.l.slice(Math.max(0, h.i - 60), h.i + 1); h.l.push(photo()); h.i = h.l.length - 1; fleches(); }; vite ? f() : ht = setTimeout(f, 450); }
 const fleches = () => { const h = hist[mode]; $('undo').disabled = h.i < 1; $('redo').disabled = h.i >= h.l.length - 1; };
-function saute(d) { note(true); const h = hist[mode], n = h.i + d; if (n < 0 || n >= h.l.length) return; h.i = n; const src = s.src; Object.assign(s, h.l[n], { roles: { ...h.l[n].roles } }); fleches(); tout(); if (mode === 'logo' && s.src !== src) openLogo(s.src, s.name); }
+function saute(d) { note(true); const h = hist[mode], n = h.i + d; if (n < 0 || n >= h.l.length) return; h.i = n; const src = s.src; Object.assign(s, h.l[n], { roles: { ...h.l[n].roles } }); fleches(); tout(); if (mode === 'logo') s.src !== src ? openLogo(s.src, s.name) : (analyseK !== cleAnalyse() && analyse(), zones()); }
 
 // --- construction de l'interface ---
 const svg = (t, c = '') => `<svg viewBox="${t.v}" aria-hidden="true"${c}>${t.o ? `<path class="o" d="${t.o}"/>` : ''}<path class="l" d="${t.l}"${t.o ? ' fill-rule="evenodd"' : ''}/></svg>`;
@@ -78,13 +78,24 @@ function build() {
   addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) && document.activeElement.type !== 'range') return; const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); saute(k === 'y' || e.shiftKey ? 1 : -1); } });
   $('views').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'led') { on = !on; V?.paint(); } else { view = b.dataset.v; V?.go(view); } marks(); };
   // logo : fichier, glisser-déposer ou coller
-  const prends = f => { if (!f) return; if (!/^image\//.test(f.type)) { $('lmsg').textContent = 'Ce fichier n\'est pas une image. Choisis un PNG, un SVG ou un JPG.'; return; } const u = URL.createObjectURL(f); openLogo(u, f.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Logo', true).finally(() => URL.revokeObjectURL(u)); };
+  const prends = f => { if (!f) return; if (!/^image\//.test(f.type)) { $('lmsg').textContent = 'Ce fichier n\'est pas une image. Choisis un PNG, un SVG ou un JPG.'; return; } const u = URL.createObjectURL(f); openLogo(u, f.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Logo', /svg/.test(f.type) ? 'svg' : true).finally(() => URL.revokeObjectURL(u)); };
   $('pick').onclick = () => $('file').click(); $('file').onchange = e => { prends(e.target.files[0]); e.target.value = ''; };
   addEventListener('paste', e => { if (mode === 'logo' && e.clipboardData?.files.length) prends(e.clipboardData.files[0]); });
   addEventListener('dragover', e => { e.preventDefault(); if (mode === 'logo') $('drop').classList.add('over'); }); addEventListener('dragleave', () => $('drop').classList.remove('over'));
   addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f && /^image\//.test(f.type) && mode !== 'logo') change('logo'); if (f) prends(f); });
   $('zones').onclick = e => { const b = e.target.closest('button'); if (b) { st.logo.roles[b.dataset.k] = b.dataset.r; zones(); update(); } };
-  $('swap').onclick = () => { if (!img) return; for (const z of img.zones) { const r = roleOf(z); if (r !== 'off') st.logo.roles[z.k] = r === 'light' ? 'dark' : 'light'; } zones(); update(); };
+  const change3 = () => { zones(); update(); }; clic('rendus', i => { const [, r, t] = choix[+i]; Object.assign(st.logo, { roles: { ...r }, style: t, retouches: '' }); voir = false; change3(); }); clic('outil', v => { outil = v; voir = false; zones(); }); clic('facade', v => { st.logo.facade = v; change3(); });
+  $('bob').oninput = e => { const B = bobines(); B[+e.target.dataset.i] = e.target.value; st.logo.bob = B.join(); change3(); };
+  $('voir').onclick = () => { voir = !voir; zones(); }; $('gomme').onclick = () => { st.logo.retouches = ''; change3(); }; $('nb').onchange = e => { Object.assign(st.logo, { nb: +e.target.value, roles: {} }); analyse(); update(); }; $('i-photo').onchange = e => { Object.assign(st.logo, { photo: e.target.checked ? 'oui' : 'non', roles: {} }); analyse(); update(); }; $('i-fins').onchange = e => { st.logo.fins = e.target.checked; update(); };
+  $('conseil').onclick = () => { s.height = D.conseil; tout(); };
+  // retouche : un toucher change une zone, un cadre change tout ce qu'il contient
+  { const p = $('plan'); let a = null, b = null; const lieu = e => { const q = p.getBoundingClientRect(); return [Math.min(.9999, Math.max(0, (e.clientX - q.left) / q.width)), Math.min(.9999, Math.max(0, (e.clientY - q.top) / q.height))]; }, dit = t => { $('planmsg').dataset.dit = '1'; $('planmsg').textContent = t; }, cadre = document.createElement('div'); cadre.id = 'lasso'; cadre.hidden = true; $('planbox').append(cadre);
+    p.onpointerdown = e => { if (!img || voir || e.button) return; e.preventDefault(); a = b = lieu(e); p.setPointerCapture(e.pointerId); };
+    p.onpointermove = e => { if (!a) return; b = lieu(e); const q = p.getBoundingClientRect(); if (Math.hypot((b[0] - a[0]) * q.width, (b[1] - a[1]) * q.height) < 9) return; const o = $('planbox').getBoundingClientRect(); cadre.hidden = false; cadre.style.cssText = `left:${q.left - o.left + Math.min(a[0], b[0]) * q.width}px;top:${q.top - o.top + Math.min(a[1], b[1]) * q.height}px;width:${Math.abs(a[0] - b[0]) * q.width}px;height:${Math.abs(a[1] - b[1]) * q.height}px`; };
+    p.onpointercancel = () => { a = null; cadre.hidden = true; };
+    p.onpointerup = e => { if (!a) return; b = lieu(e); const f = v => v.toFixed(4), q = !cadre.hidden, t = q ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])].map(f) : a.map(f); a = null; cadre.hidden = true; const l = st.logo, av = Trace.rolesDe(img, l.roles, l.retouches), n = [l.retouches, [...t, outil].join()].filter(Boolean).join(';'), ap = Trace.rolesDe(img, l.roles, n), c = ap.filter((r, i) => r !== av[i]).length;
+      if (!c) { dit(q ? 'Rien à changer dans ce cadre. Entoure les zones en entier.' : img.morceaux[img.comp[Math.floor(+t[1] * img.h) * img.w + Math.floor(+t[0] * img.w)]].dehors ? 'C\'est le fond, autour du logo.' : 'Cette zone est déjà réglée comme ça.'); return; } l.retouches = n; change3(); }; }
+  $('swap').onclick = () => { if (!img) return; for (const z of img.zones) { const r = roleOf(z); if (r !== 'off') st.logo.roles[z.k] = r === 'light' ? 'dark' : 'light'; } st.logo.retouches = st.logo.retouches.replace(/[ld](?=;|$)/g, c => c === 'l' ? 'd' : 'l'); zones(); update(); };
   // prix
   clic('pmode', v => { if (C && !C.erreur && C.benef > 0) { if (v === 'prix') P.prix = +C.ttc.toFixed(2); if (v === 'benef') P.benef = +Math.max(0, C.benef).toFixed(2); if (v === 'marge') P.marge = Math.min(80, Math.max(0, Math.round(C.marge))); } P.mode = v; tarifs(); });
   $('costs').innerHTML = COUTS.map(([n, c, , ch], i) => `<details id="c-${i}"><summary><i style="background:${c}"></i><span>${n}<small id="cn-${i}"></small></span><output id="co-${i}"></output></summary><div>${ch.map(([k, l, u]) => `<div class="n"><label for="p-${k}">${l} (${u})</label><input id="p-${k}" inputmode="decimal" autocomplete="off"></div>`).join('')}${n === 'Machine' ? '<p class="note">Laisse le temps vide pour garder l\'estimation. Le vrai temps s\'affiche dans Bambu Studio.</p>' : ''}${n === 'Frais de vente' ? '<div class="two"><button class="b" id="etsy">Frais Etsy</button><button class="b" id="direct">Vente directe</button></div><p class="note">Etsy prend 6,5 % de commission, 4 % + 0,30 € de paiement et environ 0,20 € de mise en vente. Mets la TVA à 21 % seulement si tu la factures.</p>' : ''}</div></details>`).join('') + '<p id="total"><span>Coût de revient</span><span id="cout"></span></p>';
@@ -108,7 +119,7 @@ function hasard() {
   if (m.style === 'contour') m.spacing = 8; if (m.shape !== 'silhouette' && m.style !== 'negatif') m.decor = si(.4, () => un(cle(DECORS)), '');
   const f = si(.5, () => un(SLIDERS.forme), null); if (f) m[f[0]] = Math.round((f[2] + Math.random() * (f[3] - f[2])) * .6 / f[4]) * f[4]; return m;
 }
-function va(k) { step = k; $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = i === STEPS.length - 1; if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][0] === 'code' ? 'code LED' : STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); led(); }
+function va(k) { step = k; $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = i === STEPS.length - 1; if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][0] === 'code' ? 'code LED' : STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); led(); if (mode === 'logo' && k === 'creer') zones(); }
 function change(m) { if (m === mode) return; note(true); save(); mode = m; s = st[m]; view = 'front'; V?.go(view); if (m === 'logo') zones(); fleches(); tout(); }
 
 // --- polices : une famille se charge quand on l'ouvre ---
@@ -156,7 +167,7 @@ async function dessine() {
     if (d.miss?.length) m = `Cette police n'a pas : ${[...new Set(d.miss)].join(' ')}. Choisis-en une autre.`;
     else if (d.empty) m = logo ? 'Rien ne s\'allume. Mets au moins une couleur sur Lumière, ou agrandis le logo.' : 'Trop petit pour ces parois. Augmente la hauteur.';
     else if (!d.ok) m = 'Cette combinaison ne se découpe pas bien. Change un peu la hauteur ou l\'espacement.';
-    if (m) d = null; else if (d.pieces > 1) m = 'Le corps est en plusieurs morceaux. Augmente le bord noir ou active le dessous plat.'; else if (logo && d.lost > .03) m = 'Des détails trop fins ont été retirés. Agrandis le logo ou épaissis le trait.'; else if (!d.cable) m = 'Pas la place pour le trou du câble. Réduis-le ou agrandis la pièce.'; else bad = false;
+    if (m) d = null; else if (d.pieces > 1) m = 'Le corps est en plusieurs morceaux. Augmente le bord noir ou active le dessous plat.'; else if (logo && d.lost > .03) m = d.conseil ? `Des détails trop fins ont été retirés. Mets le logo à ${d.conseil} mm de haut pour les garder.` : 'Des détails trop fins ont été retirés. Retire le petit texte ou épaissis le trait.'; else if (!d.cable) m = 'Pas la place pour le trou du câble. Réduis-le ou agrandis la pièce.'; else bad = false;
   } catch (e) { console.error(e); d = null; m = e.message === 'police' ? 'Cette police ne s\'est pas chargée. Vérifie ta connexion.' : 'Cette combinaison ne passe pas. Change un réglage ou la police.'; }
   clearTimeout(lent); return dernier => { D = d; dis(m, bad); resultat(); $('go').disabled = !d || !dernier; $('bambu').disabled = $('go').disabled || s.bed !== 330 || d.height > 312; if (dernier) $('bambumsg').textContent = d && s.bed === 330 && d.height > 312 ? 'Trop haut pour le plateau de l\'A2L. Réduis la hauteur à l\'étape Taille.' : s.bed !== 330 ? 'Ce projet est préparé pour l\'A2L. Choisis-la à l\'étape Taille, ou utilise le fichier STEP.' : ''; };
 }
@@ -171,6 +182,7 @@ function resultat() {
   const opts = [['all', 'Tout'], ['body', 'Corps et façade'], ['lid', 'Couvercle'], ...(n > 1 ? [...Array.from({ length: n }, (_, i) => ['b' + i, `Corps, morceau ${i + 1}`]), ...Array.from({ length: n }, (_, i) => ['l' + i, `Couvercle, morceau ${i + 1}`]), ...(D.keys ? [['key', 'Clés d\'assemblage']] : [])] : [])];
   if (D && !opts.some(o => o[0] === s.what)) s.what = 'all'; $('what').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join(''); $('what').value = s.what;
   $('layers').textContent = `Si tu ouvres ce STEP dans Bambu Studio : les deux couleurs se mélangent seulement sur les ${fr(s.black + .8)} premiers millimètres. Garde des couches de 0,2 mm à cet endroit, puis passe à 0,12 mm pour de beaux côtés.`;
+  { const c = mode === 'logo' && D?.conseil && D.conseil > s.height ? D.conseil : 0; $('conseil').hidden = !c; $('conseil').textContent = `Agrandir à ${c} mm pour garder les détails`; }
   V?.set(D); money(); led(); visUI();
 }
 
@@ -200,24 +212,65 @@ function money() {
 // --- logo ---
 const roleOf = z => st.logo.roles[z.k] || z.role;
 const example = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 400 400"><circle cx="200" cy="200" r="190" fill="#1f6f8b"/><circle cx="262" cy="120" r="38" fill="#ffc83d"/><path d="M48 262L150 120l66 94 42-54 94 102a165 165 0 0 1-304 0z" fill="#16222b"/><path d="M92 300q54-26 108 0t108 0" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/></svg>');
+let bobVue = [], origine = null, outil = 'l', voir = false, ouvre = 0; // image recadrée, outil de retouche, vue de l'original
+const toile = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(8, Math.round(w)), height: Math.max(8, Math.round(h)) }), donnees = c => c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
 async function openLogo(src, name, neuf) {
+  const moi = ++ouvre;
   try {
-    const im = new Image(); im.src = src || example; await im.decode();
-    const W = im.naturalWidth || 600, H = im.naturalHeight || 600, k = 640 / Math.max(W, H), c = document.createElement('canvas'); c.width = Math.max(8, Math.round(W * k)); c.height = Math.max(8, Math.round(H * k));
-    const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
-    img = Trace.analyse(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height); artKey = '';
-    if (neuf) { st.logo.roles = {}; st.logo.name = name; st.logo.src = c.toDataURL('image/png'); }
-    const t = $('thumb'); t.width = c.width; t.height = c.height; t.getContext('2d').drawImage(c, 0, 0);
-    $('fname').textContent = src ? st.logo.name : 'Ceci est un exemple. Importe ton image pour la remplacer.'; $('pick').textContent = src ? 'Changer d\'image' : 'Importer une image'; zones(); if (mode === 'logo') update();
+    const im = new Image(); im.src = src || example; await im.decode(); if (moi !== ouvre) return;
+    const W = im.naturalWidth || 600, H = im.naturalHeight || 600; let f = [0, 0, 1, 1];
+    if (neuf || !src) { const k = Math.min(1, 420 / Math.max(W, H)), p = toile(W * k, H * k); p.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0, p.width, p.height); const d = donnees(p); Trace.eclaire(d.data, p.width, p.height); f = Trace.cadre(d.data, p.width, p.height) || f; }
+    const w = (f[2] - f[0]) * W, h = (f[3] - f[1]) * H, k = 1000 / Math.max(w, h), c = toile(w * k, h * k), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, f[0] * W, f[1] * H, w, h, 0, 0, c.width, c.height);
+    if (neuf) { Object.assign(st.logo, { roles: {}, retouches: '', nb: 0, photo: 'auto', bob: '', style: 'plein', name, flou: /svg/.test(im.src.slice(0, 40)) || neuf === 'svg' ? 1 : +Math.max(1, k).toFixed(2) }); let u = c.toDataURL('image/png'); if (u.length > 9e5 && !donnees(c).data.some((v, i) => i % 4 === 3 && v < 250)) u = c.toDataURL('image/jpeg', .92); st.logo.src = u; }
+    origine = c; analyse(); $('fname').textContent = src ? st.logo.name : 'Ceci est un exemple. Importe ton image pour la remplacer.'; $('pick').textContent = src ? 'Changer d\'image' : 'Importer une image'; if (mode === 'logo') { update(); if (neuf) tout(); }
   } catch (e) { console.error(e); $('lmsg').textContent = 'Cette image ne s\'ouvre pas. Essaie un PNG ou un JPG.'; if (!img && src) { st.logo.src = ''; st.logo.name = 'Logo'; openLogo('', ''); } }
 }
-function zones() {
-  if (!img) return; const R = [['light', 'Lumière'], ['dark', 'Noir'], ['off', 'Retiré']];
-  $('zones').innerHTML = img.zones.map(z => { const n = z.bg ? 'Fond' : z.clear ? 'Trou transparent' : z.inner ? 'Fond enfermé' : 'Couleur', c = z.clear ? 'repeating-conic-gradient(#bbb 0 25%,#fff 0 50%) 0 0/12px 12px' : `rgb(${z.rgb.map(Number).join()})`; return `<div><i style="background:${c}" title="${n}"></i><div class="seg" role="group" aria-label="${n}, ${Math.max(1, Math.round(z.share * 100))} % de l'image">${R.map(([r, l]) => `<button data-k="${z.k}" data-r="${r}" aria-pressed="${roleOf(z) === r}">${l}</button>`).join('')}</div></div>`; }).join('');
-  $('i-split').closest('label').hidden = img.zones.filter(z => roleOf(z) === 'light').length < 2;
-  $('lmsg').textContent = img.gone > .015 ? 'Des détails très fins ont disparu, comme un petit texte. Utilise une image plus grande, ou un logo sans ce texte.' : '';
+let analyseK = ''; const cleAnalyse = () => [st.logo.nb, st.logo.photo].join();
+function analyse() { // relit l'image avec les réglages du moment
+  const d = donnees(origine), l = st.logo; img = null; const corrige = l.photo !== 'non' && Trace.eclaire(d.data, d.width, d.height, l.photo === 'oui'); img = Trace.analyse(d.data, d.width, d.height, +l.nb || 0, l.src ? l.flou || 1 : 1); img.corrige = corrige; artKey = ''; analyseK = cleAnalyse(); zones();
 }
-function logoArt() { const k = JSON.stringify([st.logo.roles, st.logo.smooth]); if (k !== artKey || !art) { art = Trace.art(img, st.logo.roles, st.logo.smooth); artKey = k; } return art; }
+const hexa = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), rvb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), ecartLab = (a, b) => { a = Trace.lab(...a); b = Trace.lab(...b); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
+// bobines de couleur : choisies par l'utilisateur, sinon les deux teintes qui comptent le plus
+function bobines() {
+  if (st.logo.bob) return st.logo.bob.split(','); if (!img) return []; const R = Trace.rolesDe(img, st.logo.roles, st.logo.retouches), part = new Map(); img.morceaux.forEach((m, c) => { if (R[c] === 'light') part.set(m.k, (part.get(m.k) || 0) + m.n); });
+  let l = [...part].map(([k, n]) => ({ c: img.zones.find(z => z.k === k).rgb, n })).filter(z => ecartLab(z.c, [250, 250, 246]) > 28); while (l.length > 2) { let b = 1e18, p; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const v = ecartLab(l[i].c, l[j].c) * Math.sqrt(Math.min(l[i].n, l[j].n)); if (v < b) { b = v; p = l[i].n >= l[j].n ? j : i; } } l.splice(p, 1); }
+  return l.map(z => hexa(z.c));
+}
+const bobineDe = (rgb, B) => { let b = ecartLab(rgb, [250, 250, 246]), k = 0; B.forEach((c, i) => { const v = ecartLab(rgb, rvb(c)); if (v < b) { b = v; k = i + 1; } }); return k; };
+const teintes = () => mode === 'logo' && s.facade === 'couleur' ? bobines() : [];
+function logoArt() {
+  if (analyseK !== cleAnalyse()) analyse(); const l = st.logo, B = bobVue = l.facade === 'couleur' ? bobines() : [], k = JSON.stringify([l.roles, l.smooth, l.retouches, B, analyseK]);
+  if (k !== artKey || !art) { art = Trace.art(img, l.roles, l.smooth, l.retouches, Object.fromEntries(B.length ? img.zones.map(z => [z.k, bobineDe(z.rgb, B)]) : [])); artKey = k; } return art;
+}
+// dessin à plat du résultat : R donne le rôle de chaque morceau
+function peinsPlan(cv, R, larg, style) {
+  const { w, h } = img, k = Math.min(1, larg / Math.max(w, h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k)), o = new ImageData(W, H), B = st.logo.facade === 'couleur' ? bobines() : [], glow = rvb(st.logo.light === 'rgb' ? '#ffe2a8' : st.logo.glowc), tz = new Map(img.zones.map(z => { const b = B.length ? bobineDe(z.rgb, B) : 0; return [z.k, b ? rvb(B[b - 1]) : B.length ? [255, 246, 224] : glow]; }));
+  const role = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 'off' : R[img.comp[y * w + x]], e = Math.max(2, Math.round(3 / k));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = Math.min(w - 1, Math.floor((x + .5) / k)), Y = Math.min(h - 1, Math.floor((y + .5) / k)), r = role(X, Y), i = (y * W + x) * 4; let c = r === 'light' ? tz.get(img.id[Y * w + X]) : r === 'dark' ? [38, 34, 32] : null;
+    if (style === 'contour') { const v = r === 'light'; let b = false; if (!v) for (const [u, z] of [[e, 0], [-e, 0], [0, e], [0, -e], [e * 2, 0], [-e * 2, 0], [0, e * 2], [0, -e * 2]]) if (role(X + u, Y + z) === 'light') b = true; c = b ? glow : v || r === 'dark' ? [38, 34, 32] : null; } if (style === 'negatif') c = r === 'light' ? [38, 34, 32] : glow;
+    if (c) { o.data[i] = c[0]; o.data[i + 1] = c[1]; o.data[i + 2] = c[2]; o.data[i + 3] = 255; } }
+  cv.width = W; cv.height = H; cv.getContext('2d').putImageData(o, 0, 0);
+}
+// rendus proposés : [nom, rôles, style]
+function rendus() {
+  const Z = img.zones, base = Object.fromEntries(Z.map(z => [z.k, z.role])), inv = Object.fromEntries(Z.map(z => [z.k, z.role === 'off' ? 'off' : z.role === 'light' ? 'dark' : 'light'])), tous = Object.fromEntries(Z.map(z => [z.k, z.bg ? 'off' : z.inner || z.clear ? 'dark' : 'light']));
+  const l = [['Conseillé', base, 'plein'], ['Inversé', inv, 'plein'], ['Tout allumé', tous, 'plein'], ['Contour', tous, 'contour'], ['Fond lumineux', tous, 'negatif']], vus = new Set();
+  return l.filter(([, r, t]) => { const c = JSON.stringify([r, t]); if (vus.has(c) || !Object.values(r).includes('light')) return false; vus.add(c); return true; });
+}
+let choix = [];
+function zones() {
+  if (!img) return; const l = st.logo, R = [['light', 'Lumière'], ['dark', 'Noir'], ['off', 'Retiré']];
+  $('zones').innerHTML = img.zones.map(z => { const n = z.bg ? 'Fond' : z.clear ? 'Trou transparent' : z.inner ? 'Fond enfermé' : 'Couleur', c = z.clear ? 'repeating-conic-gradient(#bbb 0 25%,#fff 0 50%) 0 0/12px 12px' : `rgb(${z.rgb.map(Number).join()})`; return `<div><i style="background:${c}" title="${n}"></i><div class="seg" role="group" aria-label="${n}, ${Math.max(1, Math.round(z.share * 100))} % de l'image">${R.map(([r, l]) => `<button data-k="${z.k}" data-r="${r}" aria-pressed="${roleOf(z) === r}">${l}</button>`).join('')}</div></div>`; }).join('');
+  const roles = Trace.rolesDe(img, l.roles, l.retouches), cle = [st.logo.src.length, analyseK, l.glowc, l.facade, bobines()].join('|'); if ($('rendus').dataset.c !== cle) { $('rendus').dataset.c = cle; choix = rendus(); $('rendus').innerHTML = choix.map(([n], i) => `<button data-s="${i}"><canvas></canvas><span>${n}</span></button>`).join(''); choix.forEach(([, r, t], i) => peinsPlan($('rendus').children[i].firstChild, Trace.rolesDe(img, r, ''), 200, t)); }
+  press($('rendus'), b => { const [, r, t] = choix[+b.dataset.s]; return !l.retouches && l.style === t && img.zones.every(z => roleOf(z) === r[z.k]); });
+  const p = $('plan'); if (voir) { p.width = origine.width; p.height = origine.height; p.getContext('2d').drawImage(origine, 0, 0); } else peinsPlan(p, roles, 900, '');
+  press($('outil'), b => b.dataset.s === outil); $('voir').setAttribute('aria-pressed', voir); $('voir').textContent = voir ? 'Voir le résultat' : 'Voir l\'image d\'origine'; $('gomme').disabled = !l.retouches; const nr = l.retouches ? l.retouches.split(';').length : 0;
+  if (!$('planmsg').dataset.dit) $('planmsg').textContent = nr ? `${nr} retouche${nr > 1 ? 's' : ''}. Touche une zone, ou trace un cadre autour de plusieurs.` : 'Touche une zone pour la changer, ou trace un cadre autour de plusieurs, comme un petit texte.'; $('planmsg').dataset.dit = '';
+  $('i-split').closest('label').hidden = new Set(img.morceaux.filter((m, i) => roles[i] === 'light').map(m => m.k)).size < 2; $('nb').value = String(l.nb || 0); $('i-photo').checked = l.photo === 'oui' || (l.photo === 'auto' && img.corrige); $('i-fins').checked = l.fins !== false;
+  press($('facade'), b => b.dataset.s === l.facade); $('bobbox').hidden = l.facade !== 'couleur'; if (l.facade === 'couleur') { const B = bobines(); if (document.activeElement?.closest?.('#bob') == null || $('bob').children.length !== B.length + 2) $('bob').innerHTML = `<div><i style="background:${l.bodyc}"></i><span>Corps</span></div><div><i style="background:#f8f6f0"></i><span>Blanc</span></div>` + B.map((c, i) => `<label><input type="color" data-i="${i}" value="${/^#[\da-f]{6}$/i.test(c) ? c : '#ffffff'}"><span>Couleur ${i + 1}</span></label>`).join('');
+    const sombre = B.some(c => Trace.lab(...rvb(c))[0] < 38); $('bobmsg').textContent = !B.length ? 'Ce logo n\'allume que du blanc : une façade blanche suffit.' : sombre ? 'Une couleur foncée laisse passer très peu de lumière. Choisis une bobine plus claire, translucide si possible.' : 'Mets ici la vraie couleur de tes bobines. Les PLA clairs ou translucides s\'allument mieux.'; }
+  $('lmsg').textContent = img.gone > .015 ? 'Des détails très fins ont disparu, comme un petit texte. Utilise une image plus grande, ou un logo sans ce texte.' : l.src && l.flou > 3 ? 'Ton image est petite : les bords sont devinés. Avec un SVG ou une image d\'au moins 500 pixels, ce sera plus net.' : '';
+}
 
 // --- fichiers : dans Claude par sa boîte de dialogue, ailleurs par le navigateur ---
 async function enregistre(filename, data, dit) {
@@ -231,7 +284,7 @@ async function enregistre(filename, data, dit) {
 const fichier = () => (s.name.trim() || 'Logo').normalize('NFD').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/ +/g, '_') || mode;
 async function exporter() {
   const dit = x => $('done').textContent = x, w = s.what, hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255); $('go').disabled = true; dit('Préparation du fichier…');
-  try { const q = await demande({ type: 'export', quoi: w, nom: s.name.trim() || 'Logo', layout: s.layout, corps: hex(s.bodyc) }); if (!q.ok) dit('Ce réglage donne une forme que les logiciels pourraient refuser. Change un peu la hauteur, puis réessaie.'); else await enregistre(`${fichier()}_${{ all: 'complet', body: 'corps', lid: 'couvercle', key: 'cles' }[w] || (w[0] === 'b' ? 'corps_' : 'couvercle_') + (+w[1] + 1)}.step`, q.text, dit); }
+  try { const q = await demande({ type: 'export', quoi: w, nom: s.name.trim() || 'Logo', layout: s.layout, corps: hex(s.bodyc), teintes: teintes().map(hex) }); if (!q.ok) dit('Ce réglage donne une forme que les logiciels pourraient refuser. Change un peu la hauteur, puis réessaie.'); else await enregistre(`${fichier()}_${{ all: 'complet', body: 'corps', lid: 'couvercle', key: 'cles' }[w] || (w[0] === 'b' ? 'corps_' : 'couvercle_') + (+w[1] + 1)}.step`, q.text, dit); }
   catch (e) { console.error(e); dit('L\'export n\'a pas abouti. Change un réglage puis réessaie.'); } $('go').disabled = !D;
 }
 
@@ -245,7 +298,7 @@ function visUI() { // trous de fixation de la carte
 async function projetBambu() {
   const dit = x => $('bambumsg').textContent = x; $('bambu').disabled = true; dit('Préparation du projet…');
   try {
-    const q = await demande({ type: 'bambu', nom: mode === 'logo' ? 'Logo' : s.name.trim(), corps: s.bodyc, fin: s.fin3mf !== false, seul: s.seul3mf !== false });
+    const q = await demande({ type: 'bambu', nom: mode === 'logo' ? 'Logo' : s.name.trim(), corps: s.bodyc, teintes: teintes(), fin: s.fin3mf !== false, seul: s.seul3mf !== false });
     if (!q.ok) dit('Ce réglage donne une forme difficile à imprimer. Change un peu la hauteur, puis réessaie.');
     else await enregistre(`${fichier()}_bambu.3mf`, q.data, m => dit(/est enregistré/.test(m) ? q.ensemble ? `${m} Tout est sur un seul plateau.${q.tour ? '' : ' Il n\'y a pas la place pour la tour de purge : vérifie bien le blanc.'}` : `${m} ${s.seul3mf !== false ? 'Tout ne tient pas sur un seul plateau. ' : ''}Il contient ${q.plateaux} plateaux : ${D?.n > 1 ? 'les corps' : 'le corps'} d'abord, puis ${D?.n > 1 ? 'les couvercles' : 'le couvercle'}.${q.tour ? '' : ' La pièce prend tout le plateau : il n\'y a pas de tour de purge, vérifie bien le blanc.'}` : m));
   } catch (e) { console.error(e); dit(e.message === 'profils' ? 'Les réglages de l\'A2L ne se sont pas chargés. Vérifie ta connexion, puis réessaie.' : 'L\'export n\'a pas abouti. Change un réglage puis réessaie.'); } $('bambu').disabled = !D || s.bed !== 330;
@@ -372,7 +425,7 @@ function start(h) {
   if (h?.prenom) { Object.assign(st.prenom, h.prenom); Object.assign(st.logo, h.logo); Object.assign(P, h.P); Object.assign(e, h.e); }
   mode = e.mode === 'logo' ? 'logo' : 'prenom'; Object.assign(cur, e.cur); if (STEPS.some(x => x[0] === e.step)) step = e.step; s = st[mode]; if (!catOf(st.prenom.font)) st.prenom.font = DEF.font; cat = catOf(st.prenom.font);
   build(); polices(); va(step); tarifs(); marks(); tout(); note(true); openLogo(st.logo.src, st.logo.name);
-  apercu($('stage'), () => ({ s, on, vue: view }), m => $('wait').textContent = m).then(v => { V = v; if (v) { $('wait').remove(); v.set(D); led(); } });
+  apercu($('stage'), () => ({ s, on, vue: view, bob: bobVue }), m => $('wait').textContent = m).then(v => { V = v; if (v) { $('wait').remove(); v.set(D); led(); } });
 }
 function localStorageVu() { try { const v = localStorage.getItem('enseigne-v'); localStorage.setItem('enseigne-v', '2'); return v; } catch { return '2'; } }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...st, P, e: { mode, step, cur } })); if (hot?.ready) hot.ready(start); else start(hot?.data);

@@ -15,11 +15,11 @@ export const DENSITE = 1.24; // PLA, g/cm³
 
 // d : { cm3: { body, white }, area, n, w } issus de la géométrie
 export function calcul(d, P, hours = 0, qty = 1) {
-  const N = v => Number.isFinite(+v) ? Math.max(0, +v) : 0, couches = Math.round(d.w / .2), purge = couches * d.n * .7;
+  const N = v => Number.isFinite(+v) ? Math.max(0, +v) : 0, couches = Math.round(d.w / .2), purge = couches * d.n * .7 * (1 + (d.nt || 0));
   const k = 1 + N(P.pertes) / 100, gNoir = (d.cm3.body * DENSITE + purge / 2) * k, gBlanc = (d.cm3.white * DENSITE + purge / 2) * k;
   const metres = Math.max(.1, Math.ceil(d.area / 25 / 100) / 10), leds = Math.round(metres * 60);
   // environ 22 g/h en couches fines, plus une minute et demie par changement de couleur
-  const auto = (d.cm3.body + d.cm3.white) * DENSITE / 22 + couches * d.n * 1.5 / 60, h = N(hours) || auto;
+  const auto = (d.cm3.body + d.cm3.white) * DENSITE / 22 + couches * d.n * 1.5 * (1 + (d.nt || 0)) / 60, h = N(hours) || auto;
   const c = {
     noir: gNoir / 1000 * N(P.noir), blanc: gBlanc / 1000 * N(P.blanc), led: metres * N(P.led),
     elec: N(P.ctrl) + N(P.alim) + N(P.petit) + N(P.autre), machine: h * (N(P.watt) / 1000 * N(P.kwh) + N(P.usure)),

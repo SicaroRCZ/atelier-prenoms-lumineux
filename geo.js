@@ -477,12 +477,18 @@ const Enseigne = (() => {
     return best;
   }
   function compute(font, text, o, nudge, more) {
-    let g, miss = [], whole = null; TOL = o.art ? .07 : .04;
+    let g, miss = [], whole = null, brut = null, conseil = 0; const teintes = []; TOL = o.art ? .07 : .04;
     if (o.art) { // logo : les contours viennent de l'image, le texte n'intervient pas
       const b = fbox(o.art.all); if (!o.art.all.length || !o.art.merged.length) return { miss, empty: true };
       const k = o.height / (b[3] - b[1]), cx = (b[0] + b[2]) / 2, put = ps => toC(ps.map(p => p.map(([x, y]) => [(x - cx) * k, (y - b[1]) * k])));
       whole = union(put(o.art.all));
-      g = o.split && o.art.light.length > 1 ? o.art.light.reduce((a, ps) => union(a, offset(union(put(ps)), -.8)), []) : union(put(o.art.merged));
+      // en couleurs, deux bobines différentes sont toujours séparées par un trait noir
+      const tc = o.art.teintes || [], par = o.split ? o.art.light.map((ps, i) => [tc[i] || 0, [ps]]) : [...new Set(tc.map(c => c || 0))].map(c => [c, o.art.light.filter((_, i) => (tc[i] || 0) === c)]);
+      const nets = par.map(([c, l]) => [c, par.length > 1 ? offset(union(l.flatMap(put)), -.8) : union(put(o.art.merged))]); g = nets.length > 1 ? nets.reduce((a, [, p]) => union(a, p), []) : nets[0][1];
+      brut = g; if (o.fins !== false) { // traits plus minces que la buse : un peu épaissis, en clair comme en noir
+        const mince = (p, r) => big(diff(p, offset(open(p, r), r * .5)), .3); const a = mince(g, .55); if (a.length) g = union(g, offset(a, .3));
+        const n = diff(whole, g), b = mince(n, .45); if (b.length) g = diff(g, offset(b, .2)); }
+      for (const [c, p] of nets) if (c) teintes.push([c, p]);
     } else {
     const T = textPolys(font, text, o.spacing / 100), _ = (miss = T.miss); let P0 = T.polys;
     if (!P0.length) return { miss, empty: true };
@@ -523,7 +529,7 @@ const Enseigne = (() => {
         p = p.map(p => p.map(v => ({ X: v.X + Math.round(cx * S), Y: v.Y + Math.round(cy * S) }))); if (t > (neuf ? 45 : 25) || !big(diff(need, p), .05).length) return p;
       }
     };
-    let lit = g, field = null; const raw = whole ? union(g) : null;
+    let lit = g, field = null; const raw = whole ? union(brut) : null;
     if (o.style === 'contour') lit = diff(offset(g, o.glow), open(g, .4));
     else if (o.style === 'double') lit = union(g, diff(offset(g, 2 + o.glow * .7), offset(g, 2)));
     else if (o.style === 'neon') lit = diff(offset(g, .6), offset(g, -2.4));
@@ -551,7 +557,9 @@ const Enseigne = (() => {
     }
     lit = big(open(close(lit, .25), .35), 1.5);
     if (!lit.length) return { miss, empty: true };
-    let lost = 0; if (raw && o.style === 'plein') { const A = raw.reduce((v, p) => v + area(p), 0); lost = A ? diff(raw, offset(lit, .15)).reduce((v, p) => v + area(p), 0) / A : 0; }
+    let lost = 0; if (raw && o.style === 'plein') { const A = raw.reduce((v, p) => v + area(p), 0); lost = A ? diff(raw, offset(lit, .15)).reduce((v, p) => v + area(p), 0) / A : 0;
+      // hauteur à partir de laquelle presque rien ne se perd
+      if (lost > .015) for (let k = 1.15; o.height * k <= 240; k *= 1.15) if (diff(raw, offset(open(raw, .3 / k), .15)).reduce((v, p) => v + area(p), 0) / A < .012) { conseil = Math.ceil(o.height * k / 5) * 5; break; } }
     if (lit.length > 420) lit = [...lit].sort((a, b) => Math.abs(area(b)) - Math.abs(area(a))).slice(0, 420);
     let solid = outers(whole ? union(lit, whole) : lit), O = [], r = 6;
     if (o.frame && !plate) { const a = outers(close(offset(solid, 3), 8)); lit = union(lit, diff(offset(a, 2.4), a)); solid = outers(union(solid, lit)); }
@@ -608,7 +616,10 @@ const Enseigne = (() => {
       if (vis) { vis.trous = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => [vis.x + i * vL / 2, vis.y + j * vl / 2, vr]); holes.push(...vis.trous); } else visNon = 'place';
     }
     if (o.vents) for (const p of offset(S2, -4)) { let d = 0; const m = p.length; for (let i = 0; i < m; i++) { const a = p[i], e = p[(i + 1) % m], l = Math.hypot(e.X - a.X, e.Y - a.Y) / S; while (d <= l && l > 0) { const x = (a.X + (e.X - a.X) * d / l) / S, y = (a.Y + (e.Y - a.Y) * d / l) / S; if (holes.every(h => Math.hypot(h[0] - x, h[1] - y) > h[2] + 4.6)) holes.push([x, y, 1.6]); d += 14; } d -= l; } }
-    const G = (g, ps) => loops(ps).map(L => ({ g, L })), cO = G('O', O), cL = G('L', lit), cC = G('C', C0), cR = G('R', R), cP = G('P', P), cA = G('A', S1), cB = G('B', S2);
+    // chaque tache allumée est d'une seule bobine : 0 blanc, 1 et 2 en couleur
+    const taches = teintes.length ? outers(lit).map(p => { const A = Math.abs(area(p)); let b = .2, k = 0; for (const [c, q] of teintes) { const v = bool('ctIntersection', [p], q).reduce((s, r) => s + area(r), 0) / A; if (v > b) { b = v; k = c; } } return { p, A, k }; }).sort((a, b) => a.A - b.A) : [];
+    const de = p => { if (!taches.length) return 0; const v = p[0], t = taches.find(t => t.p === p || (area(p) < 0 && Math.abs(area(p)) < t.A && ClipperLib.Clipper.PointInPolygon(v, t.p) !== 0)); return t ? t.k : 0; }, noms = [...new Set(taches.map(t => t.k))].filter(Boolean).sort();
+    const G = (g, ps) => loops(ps).map(L => ({ g, L })), cO = G('O', O), cL = lit.flatMap(p => loops([p]).map(L => ({ g: 'L' + (de(p) || ''), L }))), cC = G('C', C0), cR = G('R', R), cP = G('P', P), cA = G('A', S1), cB = G('B', S2);
     // coupes du couvercle, décalées de celles du corps, sans toucher un trou ni longer un bord
     const lidX = paths.map(p => {
       const xs = p.map(q => q[0]), m = (Math.min(...xs) + Math.max(...xs)) / 2; let best = null, bs = 1e9;
@@ -651,7 +662,7 @@ const Enseigne = (() => {
       if (cut) { for (let k = 0; k < steps; k++) add(k, k * .2, 0); add('z', sh2, .1); }
       const white = [...cL, ...cC], black = [...cO, ...cL, ...cC, ...cR];
       const front = cut ? Array.from({ length: steps }, (_, k) => [rd(k * .2), rd((k + 1) * .2), slice(k)]) : [[0, a, () => true], [a, w, () => true]];
-      for (const [z0, z1, f] of front) { const top = z0 > a - .01; bl.push({ z0, z1, f: top ? q => f(q) && q('O') && !q('C') : q => f(q) && q('O') && !q('L') }); wl.push({ z0, z1, f: top ? q => f(q) && q('C') : q => f(q) && q('L') }); }
+      for (const [z0, z1, f] of front) { const top = z0 > a - .01; bl.push({ z0, z1, f: top ? q => f(q) && q('O') && !q('C') : q => f(q) && q('O') && !q('L') && !q('L1') && !q('L2') }); wl.push({ z0, z1, f: top ? q => f(q) && q('C') : q => f(q) && q('L') }); }
       const fz = cut ? slice('z') : () => true, mine = keyAt.filter(q => q.i === i || q.i === i - 1), ext = [];
       mine.forEach((q, j) => { for (let m = 0; m <= 8; m++) ext.push({ g: `b${j}_${m}`, L: rect(q, m), cut: true }); ext.push({ g: 'K', L: bow(q, 0), cut: true }); });
       const zs = [w]; if (mine.length) { for (let m = 0; m <= 8; m++) if (zC + m > w + .01) zs.push(rd(zC + m)); zs.push(zS, zT); } zs.push(rd(H - tl));
@@ -660,6 +671,7 @@ const Enseigne = (() => {
       bl.push({ z0: rd(H - tl), z1: H, f: q => fz(q) && q('O') && !q('R') });
       const no = n > 1 ? ` ${i + 1}` : '';
       D.parts.push({ kind: 'black', i, name: `Corps${no} noir`, ...make([...black, ...kv, ...ext, ...(ici ? vc : [])], bl) }, { kind: 'white', i, name: `Corps${no} facade`, ...make([...white, ...kv.filter(c => c.g[1] !== 'z')], wl) });
+      for (const k of noms) { const t = { kind: 'teinte', c: k, i, name: `Corps${no} couleur ${k}`, ...make([...cL, ...kv.filter(c => c.g[1] !== 'z')], front.filter(([z0]) => z0 <= a - .01).map(([z0, z1, f]) => ({ z0, z1, f: q => f(q) && q('L' + k) }))) }; if (t.B.vol > .5) D.parts.push(t); }
       const lv = [], strip = x => polyline([[x, bO[1] - 40], [x, bO[3] + 40], [-3000, bO[3] + 40], [-3000, bO[1] - 40]]);
       if (Rr) lv.push({ g: 'r', L: strip(lidX[i] - .05), cut: true }); if (L) lv.push({ g: 'l', L: strip(lidX[i - 1] + .05), cut: true });
       const enc = vis?.ou === 'socle' && lidX.filter(x => x < vis.x).length === i && vis.z[1] + vR + 1 > H - tl - hs ? [-1, 1].map(s => { const x = vis.x + s * vL / 2, l = vR + 1.2; return { g: 'N', L: polyline([[x - l, vis.y - 2], [x + l, vis.y - 2], [x + l, vis.y + o.wall + 6], [x - l, vis.y + o.wall + 6]]), cut: true }; }) : [];
@@ -668,7 +680,7 @@ const Enseigne = (() => {
     }
     keyAt.forEach((q, j) => D.parts.push({ kind: 'key', i: q.i, name: `Cle ${j + 1}`, ...make([{ g: 'K', L: bow(q, .1) }], [{ z0: zS, z1: rd(zT - .3), f: q => q('K') }]) }));
     const vol = t => D.parts.filter(p => t.includes(p.kind)).reduce((s, p) => s + p.B.vol, 0) / 1000;
-    D.cm3 = { body: vol(['black', 'lid', 'key']), white: vol(['white']) }; D.H = H; D.w = w; D.lidX = lidX; D.paths = paths;
+    D.cm3 = { body: vol(['black', 'lid', 'key']), white: vol(['white', 'teinte']) }; D.nt = noms.length; D.conseil = conseil; D.H = H; D.w = w; D.lidX = lidX; D.paths = paths;
     D.maxPart = Math.max(...D.parts.map(p => p.B.box[2] - p.B.box[0]));
     return D;
   }
@@ -699,25 +711,26 @@ const Enseigne = (() => {
     }
     return { v, t, ferme: !reste };
   }
+  const FACE = new Set(['black', 'white', 'teinte']); // imprimées ensemble
   // Pièces à plat, façade contre le plateau ; le bas de l'enseigne est tourné vers l'arrière pour y cacher la couture
   function pieces(d, tri) {
     const rd = v => Math.round(v * 1e4) / 1e4;
     return d.parts.map(p => {
-      const flip = p.kind !== 'black' && p.kind !== 'white', z0 = p.layers[0].z0, z1 = p.layers[p.layers.length - 1].z1;
+      const flip = !FACE.has(p.kind), z0 = p.layers[0].z0, z1 = p.layers[p.layers.length - 1].z1;
       const layers = flip ? [...p.layers].reverse().map(l => ({ ...l, z0: rd(z1 - l.z1), z1: rd(z1 - l.z0) })) : p.layers, B = build({ curves: p.curves.map(c => ({ ...c, L: xform(c.L, 1, flip ? 1 : -1) })), layers }), m = solide(B, tri);
-      return { kind: p.kind, i: p.i, nom: p.name, ok: B.ok && m.ferme, v: m.v, t: m.t };
+      return { kind: p.kind, c: p.c || 0, i: p.i, nom: p.name, ok: B.ok && m.ferme, v: m.v, t: m.t };
     });
   }
 
   // Fichier final : l'objet réel (x en miroir car la face avant est posée sur le plateau)
-  function exportStep(d, name, pick, layout, dark, light) {
+  function exportStep(d, name, pick, layout, dark, light, teintes = []) {
     const put = [], rd = v => Math.round(v * 1e4) / 1e4; let y = 0, tag = null;
     for (const p of d.parts.filter(pick)) {
-      const flip = layout === 'print' && p.kind !== 'black' && p.kind !== 'white', sy = flip ? -1 : 1, m = new Map(), X = L => { if (!m.has(L)) m.set(L, xform(L, -1, sy)); return m.get(L); }, z0 = p.layers[0].z0, z1 = p.layers[p.layers.length - 1].z1;
+      const flip = layout === 'print' && !FACE.has(p.kind), sy = flip ? -1 : 1, m = new Map(), X = L => { if (!m.has(L)) m.set(L, xform(L, -1, sy)); return m.get(L); }, z0 = p.layers[0].z0, z1 = p.layers[p.layers.length - 1].z1;
       const layers = flip ? [...p.layers].reverse().map(l => ({ ...l, z0: rd(z1 - l.z1), z1: rd(z1 - l.z0) })) : p.layers, B = build({ curves: p.curves.map(c => ({ ...c, L: X(c.L) })), layers });
       let off = [0, -d.bounds[1]];
-      if (layout === 'print') { const same = p.kind === 'white' && put.length && put[put.length - 1].p.i === p.i && put[put.length - 1].p.kind === 'black'; if (same) off = put[put.length - 1].off; else { off = [-(B.box[0] + B.box[2]) / 2, y - B.box[3]]; y -= B.box[3] - B.box[1] + 10; } }
-      put.push({ p, name: p.name, B, off, rgb: p.kind === 'white' ? light : dark });
+      if (layout === 'print') { const same = p.kind !== 'black' && FACE.has(p.kind) && put.length && put[put.length - 1].p.i === p.i && FACE.has(put[put.length - 1].p.kind); if (same) off = put[put.length - 1].off; else { off = [-(B.box[0] + B.box[2]) / 2, y - B.box[3]]; y -= B.box[3] - B.box[1] + 10; } }
+      put.push({ p, name: p.name, B, off, rgb: p.kind === 'white' ? light : p.kind === 'teinte' ? teintes[p.c - 1] || light : dark });
     }
     return { ok: put.every(q => q.B.ok), text: step(name, put) };
   }

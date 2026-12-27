@@ -29,10 +29,21 @@
 <h2>Pars d'un modèle</h2><div class="cards wide" id="models"></div><button class="b" id="lucky">Surprends-moi</button>
 <h2>Police</h2><input id="find" type="search" placeholder="Chercher parmi 111 polices" aria-label="Chercher une police"><div class="cats" id="cats"></div><div id="fonts"></div></div>
 <div data-only="logo" class="g"><h2>Ton image</h2><input type="file" id="file" accept="image/*" hidden>
-<div id="drop"><canvas id="thumb" width="1" height="1" role="img" aria-label="Logo importé"></canvas><div class="g"><p id="fname"></p><button class="b main" id="pick">Importer une image</button></div></div>
-<p class="note">PNG, SVG ou JPG, avec des couleurs unies sur fond uni. L'image reste sur ton appareil.</p>
+<div id="drop"><p id="fname"></p><button class="b main" id="pick">Importer une image</button></div>
+<p class="note">PNG, SVG, JPG ou photo du logo prise bien en face. Elle est recadrée toute seule et reste sur ton appareil.</p>
+<h2>Choisis un rendu</h2><div class="cards wide" id="rendus"></div>
+<h2>Retouche zone par zone</h2><div class="seg" id="outil"><button data-s="l">Allumer</button><button data-s="d">Noir</button><button data-s="o">Retirer</button></div>
+<div id="planbox"><canvas id="plan" role="img" aria-label="Logo à retoucher"></canvas></div>
+<p class="note" id="planmsg" role="status"></p><div class="two"><button class="b" id="voir" aria-pressed="false">Voir l'image d'origine</button><button class="b" id="gomme">Effacer mes retouches</button></div>
 <h2>Que fait chaque couleur ?</h2><div id="zones"></div><button class="b" id="swap">Inverser lumière et noir</button>
-<label class="c"><input type="checkbox" id="i-split">Trait noir entre deux couleurs lumineuses</label><div id="r-lisse"></div><p class="note" id="lmsg" role="status"></p></div>
+<h2>Façade</h2><div class="seg" id="facade"><button data-s="blanc">Blanche</button><button data-s="couleur">En couleurs</button></div>
+<div class="g" id="bobbox"><p class="note">Chaque couleur du logo prend la bobine la plus proche. Avec le corps et le blanc, il reste deux bobines sur ton A2L.</p><div id="bob"></div><p class="note" id="bobmsg" role="status"></p></div>
+<details><summary>Améliorer l'image</summary><div class="g">
+<div class="n"><label for="nb">Nombre de couleurs<small>Fond compris. Moins de couleurs donne un logo plus simple.</small></label><select id="nb"><option value="0">Auto</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+<label class="c"><input type="checkbox" id="i-photo">Corriger la lumière d'une photo</label>
+<label class="c"><input type="checkbox" id="i-fins">Épaissir les traits trop fins</label>
+<label class="c"><input type="checkbox" id="i-split">Trait noir entre deux couleurs lumineuses</label><div id="r-lisse"></div></div></details>
+<p class="note" id="lmsg" role="status"></p><button class="b" id="conseil" hidden></button></div>
 </section>
 
 <section data-step="style">
@@ -81,11 +92,11 @@
 
 <section data-step="fichiers">
 <p id="sum"></p>
-<h2>Pour Bambu Studio</h2><p class="note">Un projet prêt pour l'A2L : les pièces sont posées, les deux filaments et les réglages PLA sont choisis.</p>
+<h2>Pour Bambu Studio</h2><p class="note">Un projet prêt pour l'A2L : les pièces sont posées, les filaments et les réglages PLA sont choisis.</p>
 <div class="seg" id="plateaux"><button data-s="un">Tout sur un plateau</button><button data-s="deux">Couvercle à part</button></div>
 <div class="seg" id="finition"><button data-s="fin">Belle finition, 0,12 mm</button><button data-s="rapide">Plus rapide, 0,2 mm</button></div>
 <button class="b main" id="bambu" disabled>Télécharger le projet (.3mf)</button><p class="note" id="bambumsg" role="status"></p>
-<ol><li>Ouvre le fichier avec Bambu Studio 2.9 ou plus récent.</li><li>Vérifie les filaments : le 1 est le corps, le 2 est le blanc de la façade. Si tes bobines ne sont pas du Bambu PLA Basic, change leur type.</li><li>Vérifie le plateau choisi en haut à gauche. Le plateau texturé donne un grain à la façade, un plateau lisse la rend lisse.</li><li>Clique sur la petite flèche à côté de « Trancher le plateau », choisis tous les plateaux et regarde l'aperçu. S'il y en a plusieurs, imprime-les un par un.</li><li id="cuttip" hidden>Enseigne coupée : pose les morceaux face contre table, pousse les clés dans leurs logements, puis mets le couvercle. Une goutte de colle rend la jointure définitive.</li></ol>
+<ol><li>Ouvre le fichier avec Bambu Studio 2.9 ou plus récent.</li><li>Vérifie les filaments : le 1 est le corps, le 2 est le blanc de la façade, le 3 et le 4 sont les couleurs d'un logo en couleurs. Si tes bobines ne sont pas du Bambu PLA Basic, change leur type.</li><li>Vérifie le plateau choisi en haut à gauche. Le plateau texturé donne un grain à la façade, un plateau lisse la rend lisse.</li><li>Clique sur la petite flèche à côté de « Trancher le plateau », choisis tous les plateaux et regarde l'aperçu. S'il y en a plusieurs, imprime-les un par un.</li><li id="cuttip" hidden>Enseigne coupée : pose les morceaux face contre table, pousse les clés dans leurs logements, puis mets le couvercle. Une goutte de colle rend la jointure définitive.</li></ol>
 <h2>Pour Fusion 360 (.step)</h2><label for="what" class="g">Pièces à exporter<select id="what"></select></label>
 <div class="seg" id="layout"><button data-s="print">À plat</button><button data-s="asm">Assemblé</button></div>
 <button class="b" id="go" disabled>Télécharger le fichier STEP</button><p class="note" id="done" role="status"></p><p class="note" id="layers"></p>

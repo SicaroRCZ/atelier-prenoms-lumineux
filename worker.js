@@ -9,17 +9,17 @@ self.Atelier = (() => {
     if (m.type === 'dessin') {
       const d = Enseigne.design(m.o.art ? null : await police(m.o.font), m.texte, m.o); dernier = null;
       if (d.miss.length || d.empty || !d.parts.length || !d.ok) return { miss: d.miss, empty: d.empty || !d.parts?.length, ok: d.ok };
-      dernier = d; const { miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, vis, visNon, visBesoin, trouCable } = d;
-      return { ok: true, miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, vis, visNon, visBesoin, trouCable, parts: d.parts.map(p => { const q = Enseigne.mesh(p.B, tri); return { kind: p.kind, i: p.i, pos: new Float32Array(q.pos), nor: new Float32Array(q.nor) }; }) };
+      dernier = d; const { miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, vis, visNon, visBesoin, trouCable, nt, conseil } = d;
+      return { ok: true, miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, vis, visNon, visBesoin, trouCable, nt, conseil, parts: d.parts.map(p => { const q = Enseigne.mesh(p.B, tri); return { kind: p.kind, c: p.c || 0, i: p.i, pos: new Float32Array(q.pos), nor: new Float32Array(q.nor) }; }) };
     }
     if (m.type === 'bambu') {
       if (!dernier) throw Error('vide'); const ps = Enseigne.pieces(dernier, tri); if (ps.some(p => !p.ok)) return { ok: false };
       profils ||= await (async () => { const r = await fetch('bambu-a2l.json'); if (!r.ok) throw Error('profils'); return r.json(); })();
-      return { ok: true, ...await Bambu.projet({ pieces: ps, nom: m.nom, corps: m.corps, w: dernier.w, fin: m.fin, seul: m.seul, profils }) };
+      return { ok: true, ...await Bambu.projet({ pieces: ps, nom: m.nom, corps: m.corps, teintes: m.teintes, w: dernier.w, fin: m.fin, seul: m.seul, profils }) };
     }
     if (m.type === 'export') {
-      if (!dernier) throw Error('vide'); const w = m.quoi, corps = p => p.kind === 'black' || p.kind === 'white';
-      return Enseigne.exportStep(dernier, m.nom, p => w === 'all' || (w === 'body' ? corps(p) : w === 'lid' || w === 'key' ? p.kind === w : p.i === +w[1] && (w[0] === 'b' ? corps(p) : p.kind === 'lid')), m.layout, m.corps, [.97, .97, .95]);
+      if (!dernier) throw Error('vide'); const w = m.quoi, corps = p => p.kind === 'black' || p.kind === 'white' || p.kind === 'teinte';
+      return Enseigne.exportStep(dernier, m.nom, p => w === 'all' || (w === 'body' ? corps(p) : w === 'lid' || w === 'key' ? p.kind === w : p.i === +w[1] && (w[0] === 'b' ? corps(p) : p.kind === 'lid')), m.layout, m.corps, [.97, .97, .95], m.teintes);
     }
   }
   return { traite };

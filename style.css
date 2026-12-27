@@ -57,7 +57,7 @@ label small,.note{font-size:14px;color:var(--mid);display:block;font-weight:400}
 .n{display:grid;grid-template-columns:1fr 132px;gap:10px;align-items:center}.n input,.n select{height:46px;width:100%;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);text-align:right}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 /* logo */
-#drop{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center;padding:12px;background:var(--soft);border-radius:12px}#drop.over{outline:3px dashed var(--ink)}#thumb{width:120px;height:120px;object-fit:contain;border-radius:8px;background:repeating-conic-gradient(#d8d2cc 0 25%,#fff 0 50%) 0 0/16px 16px}#fname{overflow-wrap:anywhere}
+#drop{display:grid;gap:12px;padding:14px;background:var(--soft);border-radius:12px}#drop.over{outline:3px dashed var(--ink)}#fname{overflow-wrap:anywhere}
 #zones{display:grid;gap:8px}#zones>div{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center}#zones i{width:44px;height:44px;border-radius:50%;border:2px solid var(--line)}
 /* taille, prix */
 #dim{font-size:30px;font-weight:800;line-height:1.1}#cut{background:var(--soft);border-radius:12px;padding:14px;display:grid;gap:10px}
@@ -89,3 +89,7 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(760px,calc(100vw - 20p
 @media(max-width:600px){.ambi{display:flex;overflow-x:auto;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none}.ambi button{flex:0 0 112px}}
 #pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px}#pal>div{display:grid;gap:4px}#pal input,.n input[type=color]{width:100%;height:52px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}#pal button{min-height:44px;border:0;background:none;border-radius:10px;font-size:22px;line-height:1;color:var(--mid)}#pal .plus{height:52px;border:2px dashed var(--line);color:var(--ink);font-size:26px}
 .effets b{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;background:var(--bg);color:var(--ink);font-size:13px;margin-right:7px}.effets .joue{outline:3px solid light-dark(#c4781a,#ffc58a);outline-offset:2px}
+/* logo */
+#rendus canvas{width:100%;height:92px;object-fit:contain}#planbox{position:relative;background:repeating-conic-gradient(light-dark(#ddd5ce,#3a302a) 0 25%,light-dark(#f7f2ee,#2b2320) 0 50%) 0 0/20px 20px;border-radius:12px;padding:14px 34px;display:grid;justify-items:center}#plan{max-width:100%;max-height:min(52vh,420px);touch-action:none;cursor:crosshair;display:block}
+#lasso{position:absolute;border:3px dashed #fff;outline:2px solid #1d1512;border-radius:4px;pointer-events:none}#lasso[hidden]{display:none}#gomme:disabled{opacity:.45}
+#bob{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;font-size:14px}#bob>*{display:grid;gap:6px;font-weight:400}#bob i,#bob input{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0;display:block}#bob input{padding:4px;background:var(--bg)}
