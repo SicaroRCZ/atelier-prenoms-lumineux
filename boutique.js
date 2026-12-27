@@ -1,4 +1,4 @@
-import { CATS, FONTS, STYLES, STYLES_LOGO, SHAPES, SYMBOLS, plat, ANIMS, GLOW, BODY, DEF, LOGO, LOOK, MODELS } from './catalogue.js';
+import { CATS, FONTS, catOf, STYLES, STYLES_LOGO, SHAPES, SYMBOLS, plat, ANIMS, GLOW, BODY, DEF, LOGO, LOOK, MODELS } from './catalogue.js';
 import V2D from './vignettes.js';
 import { demande } from './moteur.js';
 import { apercu } from './vue3d.js';
@@ -24,18 +24,21 @@ const svg = t => `<svg viewBox="${t.v}" aria-hidden="true">${t.o ? `<path class=
 const faces = new Map(), police = k => { if (!faces.has(k)) { const f = new FontFace('e-' + k, `url(fonts/${k}.woff)`); faces.set(k, f.load().then(() => document.fonts.add(f)).catch(() => faces.delete(k))); } };
 const guette = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { police(e.target.dataset.s); guette.unobserve(e.target); } }), { rootMargin: '150px' });
 const range = (l, k, v) => tout[k] ? l : [...l.filter(x => x[0] === v && !CHOIX[k].includes(v)), ...CHOIX[k].map(c => l.find(x => x[0] === c)).filter(Boolean)];
+let famille = 'Populaires'; // catégorie d'écriture ouverte
 function rails() {
-  $('polices').innerHTML = range(tout.polices ? Object.values(CATS).flat() : FONTS, 'polices', st.prenom.font).map(([k, n]) => `<button data-s="${k}"><b style="font-family:'e-${k}',sans-serif"></b><span>${n}</span></button>`).join(''); $$('#polices button').forEach(b => guette.observe(b));
+  $('famille').innerHTML = ['Populaires', ...Object.keys(CATS)].map(k => `<button data-s="${k}" aria-pressed="${k === famille}">${k}</button>`).join('');
+  $('polices').innerHTML = (CATS[famille] || CHOIX.polices.map(k => FONTS.find(f => f[0] === k))).map(([k, n]) => `<button data-s="${k}"><b style="font-family:'e-${k}',sans-serif"></b><span>${n}</span></button>`).join(''); $$('#polices button').forEach(b => guette.observe(b));
   for (const [k, l] of [['style', plat(STYLES)], ['shape', plat(SHAPES)], ['symbol', [['', 'Aucun'], ...plat(SYMBOLS)]]]) $(k).innerHTML = range(l, k, s[k]).filter(([v]) => !(k === 'style' && mode === 'logo' && STYLES_LOGO[v] === '')).map(([v, n]) => `<button data-s="${v}">${v ? svg(V2D[k][v]) : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5" stroke="currentColor" stroke-width="2"/></svg>'}<span>${k === 'style' && mode === 'logo' && STYLES_LOGO[v] || n}</span></button>`).join('');
   for (const k of ['polices', 'style', 'symbol']) { $(k).classList.toggle('tout', !!tout[k]); const b = document.querySelector(`[data-tout=${k}]`); b.dataset.plus ||= b.textContent; b.textContent = tout[k] ? 'Réduire' : b.dataset.plus; }
 }
 function construis() {
   $('demo').hidden = !demo; $('onglets').innerHTML = ETAPES.map(([k, n]) => `<button data-s="${k}">${n}</button>`).join(''); clic('onglets', va); $('suite').onclick = () => { const i = ETAPES.findIndex(e => e[0] === etape); i < 3 ? va(ETAPES[i + 1][0]) : commande(); };
   $('modeles').innerHTML = MODELS.map(([k, o]) => `<button data-s="${k}" style="--v:${o.light === 'rgb' ? '#c9a8ff' : o.glowc || '#ffdf9f'}">${svg(V2D.model[k])}<span>${k}</span></button>`).join('');
-  clic('modeles', k => { const o = MODELS.find(m => m[0] === k)[1]; for (const c of LOOK) st.prenom[c] = c in o ? o[c] : DEF[c]; rails(); maj(); });
+  clic('modeles', k => { const o = MODELS.find(m => m[0] === k)[1]; for (const c of LOOK) st.prenom[c] = c in o ? o[c] : DEF[c]; suisPolice(); rails(); maj(); });
   for (const [id, l] of [['glowc', GLOW], ['glow2', GLOW], ['bodyc', BODY]]) { $(id).innerHTML = l.map(([c, n]) => `<button data-s="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`).join(''); clic(id, v => { s[id] = v; maj(); }); }
   $('anim').innerHTML = ANIMS.map(([k, n]) => `<button data-s="${k}">${n}</button>`).join('');
   clic('mode', v => { mode = v; s = st[v]; rails(); maj(); if (v === 'logo') plan(); }); clic('polices', v => { st.prenom.font = v; police(v); maj(); }); for (const k of ['style', 'shape', 'symbol', 'symPos', 'light', 'anim']) clic(k, v => { s[k] = v; if (k === 'style' && v === 'contour' && s.spacing < 8) s.spacing = 8; maj(); });
+  clic('famille', (v, b) => { famille = v; const x = $('famille').scrollLeft; rails(); $('famille').scrollLeft = x; $('polices').scrollLeft = 0; textes(); [...$('famille').children].find(e => e.dataset.s === v).scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); });
   $$('[data-tout]').forEach(b => b.onclick = () => { const k = b.dataset.tout; tout[k] = !tout[k]; rails(); textes(); });
   $('nom').oninput = e => { st.prenom.name = e.target.value; dis(''); maj(); }; $('nom').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
   for (const k of ['frame', 'ledWifi']) $(k).onchange = e => { s[k] = e.target.checked; maj(); }; $('btn').onchange = e => { s.btn = e.target.checked ? 'oui' : ''; maj(); };
@@ -47,6 +50,8 @@ function construis() {
   $('plan').onclick = e => { if (!img) return; const q = e.target.getBoundingClientRect(), k = Math.min(q.width / img.w, q.height / img.h), x = (e.clientX - q.left - (q.width - img.w * k) / 2) / (img.w * k), y = (e.clientY - q.top - (q.height - img.h * k) / 2) / (img.h * k); if (x < 0 || y < 0 || x >= 1 || y >= 1) return; const l = st.logo; l.retouches = [l.retouches, [x.toFixed(4), y.toFixed(4), outil].join()].filter(Boolean).slice(-300).join(';'); plan(); maj(); };
   $('commander').onclick = commande; $('moi').onclick = () => ouvre(C.qui() ? 'compte' : 'entrer'); $('ferme').onclick = () => $('tiroir').close(); $('tiroir').onclick = e => { if (e.target === $('tiroir')) $('tiroir').close(); }; $('retour').onclick = () => { pile.pop(); montre(); };
 }
+// ouvre la catégorie de l'écriture choisie, sauf si elle est déjà à l'écran
+function suisPolice() { const k = st.prenom.font; if (!(CATS[famille]?.some(f => f[0] === k) ?? CHOIX.polices.includes(k))) famille = CHOIX.polices.includes(k) ? 'Populaires' : catOf(k) || 'Populaires'; }
 async function charge(f) {
   if (!f) return; if (!/^image\//.test(f.type)) return dis('Ce fichier n\'est pas une image. Choisis un PNG, un SVG ou un JPG.'); const u = URL.createObjectURL(f);
   try { Object.assign(st.logo, await importe(u, f.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Logo', /svg/.test(f.type))); img = await lisLogo(st.logo); rails(); plan(); maj(); } catch (e) { console.error(e); dis('Cette image ne s\'ouvre pas. Essaie un PNG ou un JPG.'); } finally { URL.revokeObjectURL(u); }
@@ -132,7 +137,7 @@ const h = location.hash, e = lire('boutique', {}); for (const m of ['prenom', 'l
 for (const m in st) if (!CHOIX.shape.includes(st[m].shape)) st[m].shape = 'silhouette'; // forme retirée du catalogue
 for (const m in st) st[m].ledCode ||= String(10000000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000000);
 mode = e.mode === 'logo' ? 'logo' : 'prenom'; s = st[mode]; if (ETAPES.some(x => x[0] === e.etape)) etape = e.etape; qty = Math.min(20, Math.max(1, +e.qty || 1)); livraison = e.livraison && typeof e.livraison === 'object' ? e.livraison : {};
-construis(); police(st.prenom.font); rails(); textes(); if (st.logo.src) try { img = await lisLogo(st.logo); plan(); } catch { st.logo.src = ''; }
+suisPolice(); construis(); police(st.prenom.font); rails(); textes(); if (st.logo.src) try { img = await lisLogo(st.logo); plan(); } catch { st.logo.src = ''; }
 maj(); apercu($('scene'), () => ({ s, on, vue, bob: bobVue }), m => $('attente').textContent = m).then(v => { V = v; if (v) { $('attente').remove(); v.set(D); } });
 C.reglages().then(r => { R = r; textes(); }, x => dis(x.clair ? x.message : 'Les prix ne se chargent pas. Recharge la page.'));
 C.depart().then(r => { if (r === 'motdepasse') ouvre('nouveau'); else if (r === 'confirme') { ouvre('compte'); } else if (r === 'perime') { ouvre('entrer'); $('vue').querySelector('.erreur').textContent = 'Ce lien n\'est plus valable. Connecte-toi ou demandes-en un nouveau.'; } else if (/^#merci/.test(h)) { history.replaceState(null, '', location.pathname); ouvre('merci'); } else if (h === '#commandes') { history.replaceState(null, '', location.pathname); ouvre(C.qui() ? 'compte' : 'entrer'); } });
