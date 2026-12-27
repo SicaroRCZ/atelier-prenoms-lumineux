@@ -43,3 +43,5 @@ Les créations, les tarifs et les logos restent dans le navigateur. Rien n'est e
 4. **Secrets des fonctions** : `SITE_URL` (adresse du site, sans `/` final), `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Ils ne vont jamais dans ce dépôt.
 5. **Compte vendeur** : créer un compte dans la boutique, puis `insert into public.admins select id from auth.users where email = '...';`
 6. Remplir « Ma boutique » dans l'espace vendeur, tester en mode test Stripe, puis ouvrir.
+
+`ventes.js` calcule le bénéfice de chaque commande payée, d'après les tarifs de l'étape Prix (gardés dans le navigateur). Il sert à l'onglet Ventes de l'atelier et à `commandes.html`.

@@ -24,7 +24,7 @@ header :focus-visible{outline-color:#8cc4ff}
 #views #led{margin-left:auto}#views #led[aria-pressed=true]{background:#ffe2a8}
 #msg{background:var(--soft);padding:9px 16px;font-size:15px}#msg.bad{color:var(--bad);font-weight:600}
 /* étapes */
-#steps{display:grid;grid-template-columns:repeat(7,1fr);background:var(--bg)}
+#steps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--bg)}
 #steps button{border:0;background:none;padding:6px 2px;min-height:56px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:13px;line-height:1.1;color:var(--mid)}
 #steps svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #steps button[aria-current=step]{color:var(--ink);font-weight:600;box-shadow:inset 0 3px var(--ink)}
@@ -93,6 +93,10 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(760px,calc(100vw - 20p
 #rendus canvas{width:100%;height:92px;object-fit:contain}#planbox{position:relative;background:repeating-conic-gradient(light-dark(#ddd5ce,#3a302a) 0 25%,light-dark(#f7f2ee,#2b2320) 0 50%) 0 0/20px 20px;border-radius:12px;padding:14px 34px;display:grid;justify-items:center}#plan{max-width:100%;max-height:min(52vh,420px);touch-action:none;cursor:crosshair;display:block}
 #lasso{position:absolute;border:3px dashed #fff;outline:2px solid #1d1512;border-radius:4px;pointer-events:none}#lasso[hidden]{display:none}#gomme:disabled{opacity:.45}
 #bob{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;font-size:14px}#bob>*{display:grid;gap:6px;font-weight:400}#bob i,#bob input{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0;display:block}#bob input{padding:4px;background:var(--bg)}
-a.ic{color:inherit}
 @media(max-width:480px){h1 span{display:none}}
 @media(max-width:480px){#open{max-width:82px}}
+/* ventes */
+#steps button{position:relative}#steps b{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#b3261e;color:#fff;font-size:12px;line-height:18px;text-align:center}
+#vsum{margin:0;display:grid;grid-template-columns:auto 1fr;gap:10px}#vsum div{background:var(--soft);border-radius:14px;padding:12px 14px}#vsum .gros{grid-column:1/3}#vsum dt{color:var(--mid);font-size:15px}#vsum dd{margin:0;font-size:24px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}#vsum .gros dd{font-size:38px;color:var(--good)}#vsum .perte dd,.perte{color:var(--bad)!important}
+#vlist a{display:grid;grid-template-columns:84px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);text-decoration:none}#vlist img{width:84px;min-height:54px;border-radius:9px;background:var(--soft)}#vlist b{font-size:17px}#vlist small{display:block;font-size:14px;line-height:1.35;color:var(--mid)}#vlist .vp{text-align:right;font-variant-numeric:tabular-nums}#vlist .vp small{font-size:16px;font-weight:600}#vlist .gagne{color:var(--good)}
+a.b{display:grid;place-items:center;text-align:center;text-decoration:none}@media(max-width:899px){.ventes #stage,.ventes #msg{display:none}}

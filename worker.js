@@ -12,6 +12,10 @@ self.Atelier = (() => {
       dernier = d; const { miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, vis, visNon, visBesoin, btn, btnNon, btnBesoin, btnSort, btnXY, trouCable, nt, conseil } = d;
       return { ok: true, miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, vis, visNon, visBesoin, btn, btnNon, btnBesoin, btnSort, btnXY, trouCable, nt, conseil, parts: d.parts.map(p => { const q = Enseigne.mesh(p.B, tri); return { kind: p.kind, c: p.c || 0, i: p.i, pos: new Float32Array(q.pos), nor: new Float32Array(q.nor) }; }) };
     }
+    if (m.type === 'mesure') { // seulement les quantités, sans toucher à la pièce en cours
+      const d = Enseigne.design(m.o.art ? null : await police(m.o.font), m.texte, m.o); if (d.miss.length || d.empty || !d.parts.length || !d.ok) return { ok: false };
+      return { ok: true, m: { cm3: d.cm3, area: d.area, n: d.n, w: d.w, nt: d.nt, width: d.width, height: d.height } };
+    }
     if (m.type === 'bambu') {
       if (!dernier) throw Error('vide'); const ps = Enseigne.pieces(dernier, tri); if (ps.some(p => !p.ok)) return { ok: false };
       profils ||= await (async () => { const r = await fetch('bambu-a2l.json'); if (!r.ok) throw Error('profils'); return r.json(); })();

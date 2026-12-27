@@ -11,7 +11,7 @@ const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const ETAPES = [['creer', 'Créer'], ['style', 'Style'], ['lumiere', 'Lumière'], ['taille', 'Taille']], TAILLES = { prenom: [['S', 50], ['M', 70], ['L', 100], ['XL', 130]], logo: [['S', 80], ['M', 100], ['L', 125], ['XL', 150]] };
 const CHOIX = { // mis en avant ; le reste s'ouvre à la demande
   polices: ['pacifico', 'fredoka', 'lobster', 'titan-one', 'bangers', 'righteous', 'dancing-script', 'baloo-2', 'poppins', 'luckiest-guy', 'orbitron', 'permanent-marker', 'berkshire-swash', 'rye', 'press-start-2p', 'creepster'],
-  style: ['plein', 'contour', 'neon', 'double', 'ombre', 'points', 'rayures', 'flammes', 'etoiles', 'coeurs', 'pixel', 'damier'], shape: ['silhouette', 'plaque', 'pilule', 'nuage', 'coeur', 'hexagone', 'chat', 'ours', 'lapin', 'manette', 'fusee', 'chateau'],
+  style: ['plein', 'contour', 'neon', 'double', 'ombre', 'points', 'rayures', 'flammes', 'etoiles', 'coeurs', 'pixel', 'damier'], shape: plat(SHAPES).map(x => x[0]),
   symbol: ['', 'coeur', 'etoile', 'lune', 'couronne', 'eclair', 'patte', 'manette', 'foot', 'papillon', 'fleur', 'planete', 'note', 'drone']
 };
 const st = { prenom: { ...DEF, name: '', height: 70, ledWifi: false }, logo: { ...LOGO, name: 'Logo', ledWifi: false } }; let mode = 'prenom', etape = 'creer', qty = 1, s = st.prenom, D = null, V = null, R = reglages({}), img = null, art = null, on = true, vue = 'front', outil = 'l', bobVue = [], livraison = {}, reprise = null;
@@ -27,11 +27,11 @@ const range = (l, k, v) => tout[k] ? l : [...l.filter(x => x[0] === v && !CHOIX[
 function rails() {
   $('polices').innerHTML = range(tout.polices ? Object.values(CATS).flat() : FONTS, 'polices', st.prenom.font).map(([k, n]) => `<button data-s="${k}"><b style="font-family:'e-${k}',sans-serif"></b><span>${n}</span></button>`).join(''); $$('#polices button').forEach(b => guette.observe(b));
   for (const [k, l] of [['style', plat(STYLES)], ['shape', plat(SHAPES)], ['symbol', [['', 'Aucun'], ...plat(SYMBOLS)]]]) $(k).innerHTML = range(l, k, s[k]).filter(([v]) => !(k === 'style' && mode === 'logo' && STYLES_LOGO[v] === '')).map(([v, n]) => `<button data-s="${v}">${v ? svg(V2D[k][v]) : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5" stroke="currentColor" stroke-width="2"/></svg>'}<span>${k === 'style' && mode === 'logo' && STYLES_LOGO[v] || n}</span></button>`).join('');
-  for (const k of ['polices', 'style', 'shape', 'symbol']) { $(k).classList.toggle('tout', !!tout[k]); const b = document.querySelector(`[data-tout=${k}]`); b.dataset.plus ||= b.textContent; b.textContent = tout[k] ? 'Réduire' : b.dataset.plus; }
+  for (const k of ['polices', 'style', 'symbol']) { $(k).classList.toggle('tout', !!tout[k]); const b = document.querySelector(`[data-tout=${k}]`); b.dataset.plus ||= b.textContent; b.textContent = tout[k] ? 'Réduire' : b.dataset.plus; }
 }
 function construis() {
   $('demo').hidden = !demo; $('onglets').innerHTML = ETAPES.map(([k, n]) => `<button data-s="${k}">${n}</button>`).join(''); clic('onglets', va); $('suite').onclick = () => { const i = ETAPES.findIndex(e => e[0] === etape); i < 3 ? va(ETAPES[i + 1][0]) : commande(); };
-  $('modeles').innerHTML = MODELS.slice(0, 24).map(([k, o]) => `<button data-s="${k}" style="--v:${o.light === 'rgb' ? '#c9a8ff' : o.glowc || '#ffdf9f'}">${svg(V2D.model[k])}<span>${k}</span></button>`).join('');
+  $('modeles').innerHTML = MODELS.map(([k, o]) => `<button data-s="${k}" style="--v:${o.light === 'rgb' ? '#c9a8ff' : o.glowc || '#ffdf9f'}">${svg(V2D.model[k])}<span>${k}</span></button>`).join('');
   clic('modeles', k => { const o = MODELS.find(m => m[0] === k)[1]; for (const c of LOOK) st.prenom[c] = c in o ? o[c] : DEF[c]; rails(); maj(); });
   for (const [id, l] of [['glowc', GLOW], ['glow2', GLOW], ['bodyc', BODY]]) { $(id).innerHTML = l.map(([c, n]) => `<button data-s="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`).join(''); clic(id, v => { s[id] = v; maj(); }); }
   $('anim').innerHTML = ANIMS.map(([k, n]) => `<button data-s="${k}">${n}</button>`).join('');
@@ -129,6 +129,7 @@ function montre() { const v = pile[pile.length - 1]; if (!v) return $('tiroir').
 
 // --- démarrage ---
 const h = location.hash, e = lire('boutique', {}); for (const m of ['prenom', 'logo']) if (e[m]) { const q = nettoie({ mode: m, s: { ...e[m], name: e[m].name || 'x' } }); if (q.ok) Object.assign(st[m], q.design.s, { name: e[m].name || '' }); }
+for (const m in st) if (!CHOIX.shape.includes(st[m].shape)) st[m].shape = 'silhouette'; // forme retirée du catalogue
 for (const m in st) st[m].ledCode ||= String(10000000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000000);
 mode = e.mode === 'logo' ? 'logo' : 'prenom'; s = st[mode]; if (ETAPES.some(x => x[0] === e.etape)) etape = e.etape; qty = Math.min(20, Math.max(1, +e.qty || 1)); livraison = e.livraison && typeof e.livraison === 'object' ? e.livraison : {};
 construis(); police(st.prenom.font); rails(); textes(); if (st.logo.src) try { img = await lisLogo(st.logo); plan(); } catch { st.logo.src = ''; }

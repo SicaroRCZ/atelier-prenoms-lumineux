@@ -23,10 +23,8 @@ export const STYLES = {
 export const STYLES_LOGO = { plein: 'Tel quel', double: 'Logo et contour', tranche: '', fissure: '', coulures: '' };
 // Formes du corps, par famille
 export const SHAPES = {
-  'Simples': [['silhouette', 'Découpé'], ['plaque', 'Plaque'], ['pilule', 'Pilule'], ['ovale', 'Ovale'], ['hexagone', 'Hexagone'], ['octogone', 'Octogone'], ['penche', 'Penchée'], ['arche', 'Arche'], ['vague', 'Vague']],
-  'Enseignes': [['ruban', 'Ruban'], ['ticket', 'Ticket'], ['etiquette', 'Étiquette'], ['ecusson', 'Écusson'], ['drapeau', 'Drapeau'], ['bulle', 'Bulle BD'], ['eclat', 'Éclat'], ['festons', 'Festons']],
-  'Animaux': [['chat', 'Chat'], ['ours', 'Ours'], ['lapin', 'Lapin'], ['poisson', 'Poisson'], ['os', 'Os'], ['ailes', 'Ailes']],
-  'Univers': [['nuage', 'Nuage'], ['coeur', 'Cœur'], ['couronne', 'Couronne'], ['chateau', 'Château'], ['maison', 'Maison'], ['montagne', 'Montagne'], ['voiture', 'Voiture'], ['train', 'Train'], ['fusee', 'Fusée'], ['manette', 'Manette'], ['bonbon', 'Bonbon'], ['cadeau', 'Cadeau'], ['citrouille', 'Citrouille']]
+  'Simples': [['silhouette', 'Découpé'], ['plaque', 'Plaque'], ['pilule', 'Pilule'], ['ovale', 'Ovale'], ['hexagone', 'Hexagone'], ['octogone', 'Octogone'], ['penche', 'Penchée']],
+  'Enseignes': [['ticket', 'Ticket'], ['ruban', 'Ruban'], ['bulle', 'Bulle BD'], ['os', 'Os'], ['bonbon', 'Bonbon']]
 };
 // Symboles, par famille
 export const SYMBOLS = {
@@ -60,7 +58,6 @@ export const MODELS = [
   ['Classique', {}],
   ['Bar néon', { font: 'yellowtail', style: 'neon', shape: 'plaque', frame: true, under: true, bold: 1.2, light: 'grad', glowc: '#ff6fae', glow2: '#8fdcff' }],
   ['Gamer', { font: 'russo-one', style: 'tranche', shape: 'hexagone', frame: true, symbol: 'manette', light: 'rgb', anim: 'flow', spacing: 4 }],
-  ['Chambre bébé', { font: 'fredoka', shape: 'nuage', decor: 'etoile', symbol: 'lune', anim: 'breathe', bodyc: '#174a7c' }],
   ['Contour glacier', { font: 'montserrat', style: 'contour', spacing: 8, glowc: '#8fdcff' }],
   ['Amour', { font: 'pacifico', shape: 'plaque', decor: 'coeur', glowc: '#ff6fae', anim: 'breathe' }],
   ['Saloon', { font: 'rye', shape: 'ruban', symbol: 'etoile', symPos: 'both' }],
@@ -73,28 +70,15 @@ export const MODELS = [
   ['Pixel', { font: 'silkscreen', shape: 'plaque', frame: true, symbol: 'coeur', glowc: '#6dff8f', spacing: 4 }],
   ['Noël', { font: 'mountains-of-christmas', symbol: 'sapin', symPos: 'both', bold: .8, under: true, glowc: '#ff4a3d' }],
   ['Chic', { font: 'abril-fatface', shape: 'pilule', frame: true }],
-  ['Princesse', { font: 'berkshire-swash', shape: 'chateau', symbol: 'couronne', symPos: 'start', glowc: '#ff6fae' }],
-  ['Roi du monde', { font: 'cinzel-decorative', shape: 'couronne', frame: true, bold: .6 }],
-  ['Chaton', { font: 'dynapuff', shape: 'chat', symbol: 'patte', glowc: '#ff9a3d' }],
-  ['Nounours', { font: 'baloo-2', shape: 'ours', decor: 'coeur', anim: 'breathe' }],
-  ['Lapinou', { font: 'sniglet', shape: 'lapin', symbol: 'fleur', glowc: '#ff6fae' }],
   ['Gamelle', { font: 'chewy', shape: 'os', symbol: 'patte', glowc: '#8fdcff' }],
-  ['Petit train', { font: 'fredoka', shape: 'train', light: 'rgb', anim: 'flow' }],
-  ['Pilote auto', { font: 'racing-sans-one', shape: 'voiture', style: 'damier', glowc: '#ff4a3d' }],
-  ['Astronaute', { font: 'audiowide', shape: 'fusee', symbol: 'planete', glowc: '#8fdcff' }],
-  ['Manette', { font: 'press-start-2p', shape: 'manette', glowc: '#6dff8f', anim: 'chase' }],
   ['Glitch', { font: 'russo-one', style: 'glitch', light: 'grad', glowc: '#ff6fae', glow2: '#8fdcff', anim: 'twinkle' }],
   ['Rétro pixel', { font: 'titan-one', style: 'pixel', symbol: 'fantome', light: 'rgb' }],
   ['Star de cinéma', { font: 'limelight', style: 'guirlande', symbol: 'etoile', symPos: 'both', anim: 'chase' }],
-  ['Super héros', { font: 'bangers', shape: 'eclat', frame: true, glowc: '#ff9a3d', spacing: 4 }],
   ['Bulle BD', { font: 'luckiest-guy', shape: 'bulle', frame: true, glowc: '#8fdcff', spacing: 3 }],
   ['En feu', { font: 'titan-one', style: 'flammes', light: 'grad', glowc: '#ff4a3d', glow2: '#ff9a3d', anim: 'twinkle' }],
   ['Première neige', { font: 'lilita-one', style: 'neige', symbol: 'flocon', symPos: 'both', glowc: '#8fdcff', spacing: 4 }],
-  ['Cadeau', { font: 'lobster', shape: 'cadeau', decor: 'flocon', glowc: '#ff4a3d' }],
-  ['Citrouille', { font: 'creepster', shape: 'citrouille', bodyc: '#1b1a1a', glowc: '#ff9a3d', spacing: 4, anim: 'twinkle' }],
   ['Sirène', { font: 'lobster', style: 'ecailles', symbol: 'dauphin', light: 'grad', glowc: '#8fdcff', glow2: '#b07cff', bold: 1 }],
   ['Safari', { font: 'paytone-one', style: 'zebre', symbol: 'patte', spacing: 3 }],
   ['Bonbon', { font: 'cherry-bomb-one', shape: 'bonbon', style: 'bulles', glowc: '#ff6fae' }],
-  ['Champion', { font: 'graduate', shape: 'ecusson', frame: true, symbol: 'foot', symPos: 'start' }],
   ['Coucher de soleil', { font: 'alfa-slab-one', style: 'soleil', light: 'grad', glowc: '#ff9a3d', glow2: '#ff6fae' }]
 ];

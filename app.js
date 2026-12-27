@@ -2,13 +2,15 @@ import { CATS, FONTS, catOf, STYLES, STYLES_LOGO, SHAPES, SYMBOLS, DECORS, plat,
 import { TARIFS, ETSY, calcul } from './prix.js';
 import V2D from './vignettes.js';
 import { demande } from './moteur.js';
+import { C as Boutique, demo, STATUTS } from './compte.js';
+import { PAYEES, benefice, connue, mesure } from './ventes.js';
 import { apercu } from './vue3d.js';
 import { CARTES, EFFETS, FAMILLES, PALETTES, AMBIANCES, config, gabarit, applique, lis, verifie, images, allure, schema, materiel } from './led.js';
 
 const $ = i => document.getElementById(i), $$ = q => document.querySelectorAll(q), fr = (v, n = 2) => String(+v.toFixed(n)).replace('.', ','), eur = v => v.toFixed(2).replace('.', ',') + ' €';
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, ecrire = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { return false; } };
-const STEPS = [['creer', 'Créer', 'M4 20l4-1L19 8l-3-3L5 16z'], ['style', 'Style', 'M12 3l2.6 6 6.4.5-5 4.200 1.600 6.300L12 16.600 6.400 20l1.600-6.300-5-4.200L9.400 9z'], ['couleurs', 'Couleurs', 'M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z'], ['taille', 'Taille', 'M4 14V4h10M20 10v10H10M4 4l16 16'], ['prix', 'Prix', 'M17 6.500A7 7 0 1 0 17 17.500M4 10.500h9M4 13.500h9'], ['fichiers', 'Fichier', 'M12 4v11M7 11l5 5 5-5M5 20h14'], ['code', 'Code LED', 'M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 4l-3 16']];
+const STEPS = [['creer', 'Créer', 'M4 20l4-1L19 8l-3-3L5 16z'], ['style', 'Style', 'M12 3l2.6 6 6.4.5-5 4.200 1.600 6.300L12 16.600 6.400 20l1.600-6.300-5-4.200L9.400 9z'], ['couleurs', 'Couleurs', 'M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z'], ['taille', 'Taille', 'M4 14V4h10M20 10v10H10M4 4l16 16'], ['prix', 'Prix', 'M17 6.500A7 7 0 1 0 17 17.500M4 10.500h9M4 13.500h9'], ['fichiers', 'Fichier', 'M12 4v11M7 11l5 5 5-5M5 20h14'], ['code', 'Code LED', 'M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 4l-3 16'], ...(window.claude ? [] : [['ventes', 'Ventes', 'M5 8h14l1 13H4zM8.500 8V6.500a3.500 3.500 0 0 1 7 0V8']])]; // dans Claude, les commandes ne sont pas joignables
 
 // --- état : deux espaces indépendants, un seul jeu de tarifs ---
 const st = { prenom: { ...DEF }, logo: { ...LOGO } }, P = { ...TARIFS };
@@ -112,6 +114,7 @@ function build() {
   // mes créations
   $('keep').onclick = garde; $('open').onclick = () => { liste(); $('lib').showModal(); }; $('close').onclick = () => $('lib').close(); $('lib').onclick = e => { if (e.target === $('lib')) $('lib').close(); };
   $('list').onclick = e => { const b = e.target.closest('button'); if (b) action(b); };
+  clic('vper', v => { periode = v; peinsVentes(); }); if (!window.claude) { setInterval(() => { if (!document.hidden && step === 'ventes') ventes(); }, 60000); addEventListener('visibilitychange', () => { if (!document.hidden) ventes(); }); if (step !== 'ventes') ventes(); }
   $('fresh').onclick = () => { cur[mode] = ''; const bed = s.bed; Object.assign(s, mode === 'logo' ? LOGO : DEF, { bed, roles: {}, name: mode === 'logo' ? 'Logo' : '' }); if (mode === 'logo') openLogo('', ''); $('lib').close(); va('creer'); tout(); if (mode === 'prenom') $('name').focus(); };
   $('backup').onclick = () => enregistre('mes_creations.json', JSON.stringify({ v: 1, projets: lire('enseigne-projets', []), tarifs: P }), m => $('libmsg').textContent = m);
   $('restore').onclick = () => $('rfile').click(); $('rfile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.projets)) throw 0; const l = lire('enseigne-projets', []), ok = d.projets.filter(p => p && p.id && p.s && ['prenom', 'logo'].includes(p.mode)); if (!ecrire('enseigne-projets', [...ok, ...l.filter(p => !ok.some(q => q.id === p.id))])) throw 1; for (const k in TARIFS) if (typeof d.tarifs?.[k] === typeof TARIFS[k]) P[k] = d.tarifs[k]; tarifs(); liste(); $('libmsg').textContent = `${ok.length} création${ok.length > 1 ? 's' : ''} restaurée${ok.length > 1 ? 's' : ''}.`; } catch (x) { $('libmsg').textContent = x === 1 ? 'Plus assez de place dans ce navigateur. Supprime quelques créations.' : 'Ce fichier n\'est pas une sauvegarde de l\'atelier.'; } };
@@ -122,7 +125,7 @@ function hasard() {
   if (m.style === 'contour') m.spacing = 8; if (m.shape !== 'silhouette' && m.style !== 'negatif') m.decor = si(.4, () => un(cle(DECORS)), '');
   const f = si(.5, () => un(SLIDERS.forme), null); if (f) m[f[0]] = Math.round((f[2] + Math.random() * (f[3] - f[2])) * .6 / f[4]) * f[4]; return m;
 }
-function va(k) { step = k; $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = i === STEPS.length - 1; if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][0] === 'code' ? 'code LED' : STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); led(); if (mode === 'logo' && k === 'creer') zones(); }
+function va(k) { step = k; $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = k === 'code' || k === 'ventes'; document.body.classList.toggle('ventes', k === 'ventes'); if (k === 'ventes') ventes(); if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][0] === 'code' ? 'code LED' : STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); led(); if (mode === 'logo' && k === 'creer') zones(); }
 function change(m) { if (m === mode) return; note(true); save(); mode = m; s = st[m]; view = 'front'; V?.go(view); if (m === 'logo') zones(); fleches(); tout(); }
 
 // --- polices : une famille se charge quand on l'ouvre ---
@@ -428,6 +431,25 @@ function action(b) {
   else { l.splice(i, 1); ecrire('enseigne-projets', l); if (cur[p.mode] === p.id) cur[p.mode] = ''; liste(); }
 }
 
+// --- ventes : commandes payées de la boutique, avec le bénéfice de chacune ---
+let recues = null, periode = 'mois', venteT = 0, aMesurer = new Map();
+async function ventes() {
+  const n = ++venteT, dit = t => { $('vmsg').textContent = t; $('vmsg').hidden = !t; };
+  if (!demo && !Boutique.qui()) { recues = null; $('vbox').hidden = true; return dit('Touche « Gérer les commandes » pour te connecter avec ton compte vendeur, puis reviens ici.'); }
+  if (!recues) dit('Chargement de tes commandes…');
+  try { if (!await Boutique.admin()) { $('vbox').hidden = true; return dit('Ce compte n\'est pas un compte vendeur.'); } const l = await Boutique.toutes(); if (n !== venteT) return; recues = l.filter(c => PAYEES.includes(c.statut)).sort((a, b) => new Date(b.paye || b.cree) - new Date(a.paye || a.cree)); dit(demo ? 'Démonstration : ce sont les commandes d\'essai passées depuis ce navigateur.' : ''); peinsVentes(); }
+  catch (e) { if (n === venteT) dit(e.clair ? e.message : 'Tes commandes ne se chargent pas. Réessaie dans un instant.'); }
+}
+function peinsVentes() {
+  if (!recues) return; const b = $('steps').querySelector('[data-k=ventes]'), nb = recues.filter(c => c.statut === 'payee').length; b.querySelector('b')?.remove(); if (nb) b.insertAdjacentHTML('beforeend', `<b aria-label="${nb} à fabriquer">${nb}</b>`);
+  $('vbox').hidden = false; press($('vper'), x => x.dataset.s === periode); const j = new Date(), l = recues.filter(c => { const d = new Date(c.paye || c.cree); return periode === 'tout' || d.getFullYear() === j.getFullYear() && (periode === 'an' || d.getMonth() === j.getMonth()); });
+  const g = l.map(c => connue(c.id) ? benefice(c, connue(c.id), P) : null), attend = l.filter((c, i) => !g[i] && !aMesurer.has(c.id)), rate = l.filter((c, i) => !g[i] && aMesurer.get(c.id) === 'rate').length, reste = g.filter(x => !x).length - rate, som = f => g.reduce((a, x) => a + (x ? f(x) : 0), 0), gain = som(x => x.gain);
+  $('vsum').innerHTML = `<div><dt>Commandes</dt><dd>${l.length}</dd></div><div><dt>Ventes</dt><dd>${eur(l.reduce((a, c) => a + +c.detail.total, 0))}</dd></div><div class="gros${gain < 0 ? ' perte' : ''}"><dt>Ton bénéfice</dt><dd>${reste && !g.some(Boolean) ? 'calcul…' : eur(gain)}</dd></div>`;
+  $('vnote').textContent = !l.length ? '' : `${reste ? `Calcul en cours pour ${reste} commande${reste > 1 ? 's' : ''}. ` : ''}${rate ? `${rate} commande${rate > 1 ? 's' : ''} sans bénéfice calculé, non comptée${rate > 1 ? 's' : ''}. ` : ''}Bénéfice après matière, électronique, machine, emballage${som(x => x.tva) ? ', TVA' : ''} et frais de paiement estimés${som(x => x.travail) ? `. En plus, ${eur(som(x => x.travail))} paient ton temps de travail` : ''}. Hors livraison, impôts et cotisations.`;
+  $('vlist').innerHTML = l.map((c, i) => `<a href="commandes.html#c=${encodeURIComponent(c.id)}"><img alt="" src="${/^data:image\/jpeg;base64,[\w+/=]+$/.test(c.vue) ? c.vue : 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}"><span><b>${esc(c.nom)}</b><small>N° ${esc(c.numero)}, ${new Date(c.paye || c.cree).toLocaleDateString('fr-BE')}${c.detail.qty > 1 ? `, × ${esc(c.detail.qty)}` : ''}<br>${esc(c.contact.nom)}<br>${STATUTS[c.statut]}</small></span><span class="vp"><b>${eur(+c.detail.total)}</b><small class="${g[i]?.gain < 0 ? 'perte' : 'gagne'}">${g[i] ? `${g[i].gain < 0 ? '−' : '+'} ${eur(Math.abs(g[i].gain))}` : aMesurer.get(c.id) === 'rate' ? 'à vérifier' : 'calcul…'}</small></span></a>`).join('') || '<p>Aucune commande payée sur cette période.</p>';
+  if (step === 'ventes') for (const c of attend) { aMesurer.set(c.id, 'cours'); mesure(c.id, Boutique.design).then(() => aMesurer.delete(c.id), e => { console.error(e); aMesurer.set(c.id, 'rate'); }).then(peinsVentes); }
+}
+
 // --- démarrage ---
 function start(h) {
   Object.assign(st.prenom, lire('enseigne', {})); Object.assign(st.logo, lire('enseigne-logo', {})); const e = lire('enseigne-etat', {}); Object.assign(P, lire('enseigne-tarifs', {}));
@@ -435,7 +457,6 @@ function start(h) {
   if (h?.prenom) { Object.assign(st.prenom, h.prenom); Object.assign(st.logo, h.logo); Object.assign(P, h.P); Object.assign(e, h.e); }
   mode = e.mode === 'logo' ? 'logo' : 'prenom'; Object.assign(cur, e.cur); if (STEPS.some(x => x[0] === e.step)) step = e.step; s = st[mode]; if (!catOf(st.prenom.font)) st.prenom.font = DEF.font; cat = catOf(st.prenom.font);
   const o = lire('enseigne-ouvre', null); if (o?.s && st[o.mode]) { try { localStorage.removeItem('enseigne-ouvre'); } catch { /* lecture seule */ } mode = o.mode; s = st[mode]; Object.assign(s, mode === 'logo' ? LOGO : DEF, o.s, { roles: { ...o.s.roles } }); cur[mode] = ''; step = 'fichiers'; if (!catOf(st.prenom.font)) st.prenom.font = DEF.font; cat = catOf(st.prenom.font); setTimeout(() => toast(`Commande ${o.nom} ouverte.`), 600); }
-  if (window.claude) $('cmds').hidden = true; // dans Claude, les commandes ne sont pas joignables
   build(); polices(); va(step); tarifs(); marks(); tout(); note(true); openLogo(st.logo.src, st.logo.name);
   apercu($('stage'), () => ({ s, on, vue: view, bob: bobVue }), m => $('wait').textContent = m).then(v => { V = v; if (v) { $('wait').remove(); v.set(D); led(); } });
 }
