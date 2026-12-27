@@ -25,7 +25,7 @@ export async function apercu(box, etat, raté) {
       if(fil.x>=0.)c=fil*(.45+.75*c);
       gl_FragColor=vec4(c*k,1.);
       #include <colorspace_fragment>
-    }` }), km = new T.MeshStandardMaterial({ color: '#c96f3b', roughness: .6 }), grp = new T.Group(); let items = []; sc.add(grp);
+    }` }), km = new T.MeshStandardMaterial({ color: '#c96f3b', roughness: .6 }), rouge = new T.MeshBasicMaterial({ color: '#ff3b2b' }), grp = new T.Group(); let items = []; sc.add(grp);
   // façade en couleurs : la même lumière, vue à travers une bobine teintée
   const teintes = {}, teinte = c => { const t = teintes[c] ||= [new T.ShaderMaterial({ uniforms: { ...U, fil: { value: new T.Vector3() } }, vertexShader: lm.vertexShader, fragmentShader: lm.fragmentShader }), new T.MeshStandardMaterial({ roughness: .55 })], k = new T.Color((bob || [])[c - 1] || '#ffffff'); t[0].uniforms.fil.value.set(k.r, k.g, k.b); t[1].color.copy(k); return t; };
   const still = matchMedia('(prefers-reduced-motion:reduce)');
@@ -55,6 +55,10 @@ export async function apercu(box, etat, raté) {
       if (n) {
         for (const m of items) { grp.remove(m); m.geometry.dispose(); }
         items = n.parts.map(p => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(p.nor, 3)); const m = new T.Mesh(g, p.kind === 'white' ? (on ? lm : wm) : p.kind === 'teinte' ? teinte(p.c)[on ? 0 : 1] : p.kind === 'key' ? km : bm); m.castShadow = true; m.receiveShadow = p.kind !== 'white' && p.kind !== 'teinte'; m.userData = p; grp.add(m); return m; }); tint();
+        if (n.btnXY) { // le bouton, en rouge pour le repérer
+          const [x, y, i] = n.btnXY, dos = -n.depth - n.btnSort, tige = s.btnT - s.btnH, pose = (g, z) => { g.translate(x, y, z); const m = new T.Mesh(g, rouge); m.userData = { kind: 'lid', i }; grp.add(m); items.push(m); };
+          pose(new T.CylinderGeometry(s.btnD / 2, s.btnD / 2, tige, 32).rotateX(Math.PI / 2), dos + tige / 2); pose(new T.BoxGeometry(s.btnC, s.btnC, s.btnH), dos + tige + s.btnH / 2);
+        }
         grp.position.set(-(n.bounds[0] + n.bounds[2]) / 2, -n.bounds[1], 0); const r = Math.max(n.width, 120);
         halo.scale.set(n.width * 1.35, n.height * 2.6, 1); halo.position.z = n.height * .35;
         sun.position.set(-r * .8, r * 1.5, r * 1.1); const c = sun.shadow.camera; c.left = c.bottom = -r * 1.1; c.right = c.top = r * 1.1; c.near = 1; c.far = r * 5; c.updateProjectionMatrix();

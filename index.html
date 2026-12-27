@@ -75,6 +75,15 @@
 <div class="n"><label for="visl">Écart entre les trous, en largeur<small>De centre à centre, de l'avant vers l'arrière.</small></label><input id="visl" inputmode="decimal"></div>
 <div class="n"><label for="visd">Diamètre des trous<small>M2 : 2,2 mm. M2,5 : 2,7 mm. M3 : 3,2 mm.</small></label><input id="visd" inputmode="decimal"></div></div>
 <p class="note" id="vismsg" role="status"></p><button class="b" id="visprof" hidden></button><button class="b" id="visvoir">Voir les trous</button>
+<h2>Bouton poussoir</h2><p class="note">Il change l'effet et éteint l'enseigne. Il se place à l'arrière, dans le couvercle.</p>
+<div class="seg" id="btn"><button data-s="oui">Avec bouton</button><button data-s="">Sans bouton</button></div>
+<div class="g" id="btnbox"><h3>Place, vue de face</h3><div class="seg" id="btnPos"><button data-s="g">Gauche</button><button data-s="m">Milieu</button><button data-s="d">Droite</button></div>
+<h3>Dimensions, en mm</h3>
+<div class="n"><label for="btnC">Côté du corps<small>Le carré noir, sans les pattes. Souvent 6 mm.</small></label><input id="btnC" inputmode="decimal"></div>
+<div class="n"><label for="btnH">Épaisseur du corps<small>Sans la tige ni les pattes. Souvent 3,5 mm.</small></label><input id="btnH" inputmode="decimal"></div>
+<div class="n"><label for="btnT">Hauteur totale<small>Du dessous du corps au bout de la tige, sans les pattes.</small></label><input id="btnT" inputmode="decimal"></div>
+<div class="n"><label for="btnD">Diamètre de la tige<small>Le trou aura 0,5 mm de plus.</small></label><input id="btnD" inputmode="decimal"></div></div>
+<p class="note" id="btnmsg" role="status"></p><button class="b" id="btnprof" hidden></button><button class="b" id="btnvoir">Voir le trou du bouton</button>
 <details><summary>Réglages avancés</summary><div class="g"><div id="r-avance"></div><label class="c"><input type="checkbox" id="i-base">Dessous plat pour tenir debout</label><label class="c"><input type="checkbox" id="i-vents">Aérations dans le couvercle</label><button class="b" id="reset">Remettre les réglages d'origine</button></div></details>
 </section>
 

@@ -615,7 +615,23 @@ const Enseigne = (() => {
       for (let y = q[1] + b; y <= q[3] - b; y += 2) for (let x = q[0] + a; x <= q[2] - a; x += 2) { const c = y - q[1] + .3 * Math.abs(x - cx); if (c >= s || (cable && Math.abs(cable[0] - x) < a + cable[2] && Math.abs(cable[1] - y) < b + cable[2])) continue; if (n > 1 && paths.some(p => p.some(r => Math.abs(r[0] - x) < a + 4))) continue; if (big(diff(toC([bx(x - a, y - b, x + a, y + b)]), zone), .02).length) continue; s = c; vis = { ou: 'couvercle', x, y }; }
       if (vis) { vis.trous = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => [vis.x + i * vL / 2, vis.y + j * vl / 2, vr]); holes.push(...vis.trous); } else visNon = 'place';
     }
-    if (o.vents) for (const p of offset(S2, -4)) { let d = 0; const m = p.length; for (let i = 0; i < m; i++) { const a = p[i], e = p[(i + 1) % m], l = Math.hypot(e.X - a.X, e.Y - a.Y) / S; while (d <= l && l > 0) { const x = (a.X + (e.X - a.X) * d / l) / S, y = (a.Y + (e.Y - a.Y) * d / l) / S; if (holes.every(h => Math.hypot(h[0] - x, h[1] - y) > h[2] + 4.6)) holes.push([x, y, 1.6]); d += 14; } d -= l; } }
+    // bouton poussoir dans le couvercle : trou pour la tige, creux si elle est courte, deux murs autour du corps
+    let btn = null, btnNon = ''; const bT = 2.4, bc = +o.btnC, bh = +o.btnH, tige = +o.btnT - bh, bp = Math.round(Math.min(bT, Math.max(.8, Math.floor((tige - 1) * 5 + 1e-6) / 5)) * 10) / 10, bm = Math.max(1.5, bh - (bT - bp)), bA = bc / 2 + 1.8, bB = bc / 2 + .4, btnBesoin = Math.ceil(o.black + .8 + 4 + bm + bT);
+    if (o.btn) {
+      if (tige - bp < .3) btnNon = 'tige'; else if (btnBesoin > o.depth + 1e-6) btnNon = 'profondeur';
+      else {
+        const q = bounds(S2), zone = offset(S2, -.5), but = o.btnPos === 'g' ? q[0] : o.btnPos === 'd' ? q[2] : cx, pd = o.btnPos === 'm' ? .3 : 1; let s = 1e9;
+        const loin = (x, y, X, Y, a, b) => Math.abs(x - X) > a + bA + 1.5 || Math.abs(y - Y) > b + bB + 1.5;
+        for (let y = q[1] + bB; y <= q[3] - bB; y += 1.5) for (let x = q[0] + bA; x <= q[2] - bA; x += 1.5) {
+          const c = y - q[1] + pd * Math.abs(x - but); if (c >= s || (cable && !loin(x, y, cable[0], cable[1], cable[2], cable[2]))) continue;
+          if (vis && !(vis.ou === 'socle' ? loin(x, y, vis.x, vis.y, vL / 2 + vR + 2, o.wall + 16) : loin(x, y, vis.x, vis.y, vL / 2 + 3, vl / 2 + 3))) continue;
+          if (n > 1 && paths.some(p => p.some(r => Math.abs(r[0] - x) < bA + 4))) continue;
+          if (big(diff(toC([bx(x - bA, y - bB, x + bA, y + bB)]), zone), .02).length) continue; s = c; btn = { x, y, t: [x, y, +o.btnD / 2 + .25] };
+        }
+        if (btn) holes.push(btn.t); else btnNon = 'place';
+      }
+    }
+    if (o.vents) for (const p of offset(S2, -4)) { let d = 0; const m = p.length; for (let i = 0; i < m; i++) { const a = p[i], e = p[(i + 1) % m], l = Math.hypot(e.X - a.X, e.Y - a.Y) / S; while (d <= l && l > 0) { const x = (a.X + (e.X - a.X) * d / l) / S, y = (a.Y + (e.Y - a.Y) * d / l) / S; if ((!btn || Math.abs(btn.x - x) > bA + 2.6 || Math.abs(btn.y - y) > bB + 2.6) && holes.every(h => Math.hypot(h[0] - x, h[1] - y) > h[2] + 4.6)) holes.push([x, y, 1.6]); d += 14; } d -= l; } }
     // chaque tache allumée est d'une seule bobine : 0 blanc, 1 et 2 en couleur
     const taches = teintes.length ? outers(lit).map(p => { const A = Math.abs(area(p)); let b = .2, k = 0; for (const [c, q] of teintes) { const v = bool('ctIntersection', [p], q).reduce((s, r) => s + area(r), 0) / A; if (v > b) { b = v; k = c; } } return { p, A, k }; }).sort((a, b) => a.A - b.A) : [];
     const de = p => { if (!taches.length) return 0; const v = p[0], t = taches.find(t => t.p === p || (area(p) < 0 && Math.abs(area(p)) < t.A && ClipperLib.Clipper.PointInPolygon(v, t.p) !== 0)); return t ? t.k : 0; }, noms = [...new Set(taches.map(t => t.k))].filter(Boolean).sort();
@@ -625,13 +641,14 @@ const Enseigne = (() => {
       const xs = p.map(q => q[0]), m = (Math.min(...xs) + Math.max(...xs)) / 2; let best = null, bs = 1e9;
       const pts = [...cP, ...cA, ...cB].flatMap(c => c.L.pts.map((a, i, q) => [a, q[(i + 1) % q.length]]));
       const lo = bO[2] - lim * (n - 1), hi = bO[0] + lim * (n - 1);
-      for (let d = 14; d < 90; d += 1) for (const s of [1, -1]) { const x = m + s * d; if (n === 2 && (x < lo || x > hi)) continue; if (d >= bs || (vis && Math.abs(vis.x - x) < vL / 2 + vR + 3) || (cable && Math.abs(cable[0] - x) < cable[2] + 2)) continue; if (pts.some(([a, e]) => Math.min(a[0], e[0]) - .4 < x && Math.max(a[0], e[0]) + .4 > x && Math.abs(e[0] - a[0]) < .3 * Math.hypot(e[0] - a[0], e[1] - a[1]))) continue; bs = d; best = x; }
+      for (let d = 14; d < 90; d += 1) for (const s of [1, -1]) { const x = m + s * d; if (n === 2 && (x < lo || x > hi)) continue; if (d >= bs || (vis && Math.abs(vis.x - x) < vL / 2 + vR + 3) || (btn && Math.abs(btn.x - x) < bA + 2) || (cable && Math.abs(cable[0] - x) < cable[2] + 2)) continue; if (pts.some(([a, e]) => Math.min(a[0], e[0]) - .4 < x && Math.max(a[0], e[0]) + .4 > x && Math.abs(e[0] - a[0]) < .3 * Math.hypot(e[0] - a[0], e[1] - a[1]))) continue; bs = d; best = x; }
       return best ?? (cable && Math.abs(cable[0] - m) < cable[2] + 3 ? cable[0] + cable[2] + 3 : m) + nudge;
     });
-    const cH = holes.filter((h, i) => (cable && !i) || vis?.trous?.includes(h) || lidX.every(x => Math.abs(h[0] - x) > h[2] + 1)).map(h => ({ g: 'H', L: circle(...h) }));
+    if (btn && lidX.some(x => Math.abs(btn.x - x) < bA + 1)) { holes.splice(holes.indexOf(btn.t), 1); btn = null; btnNon = 'place'; }
+    const cH = holes.filter((h, i) => (cable && !i) || vis?.trous?.includes(h) || h === btn?.t || lidX.every(x => Math.abs(h[0] - x) > h[2] + 1)).map(h => ({ g: 'H', L: circle(...h) }));
     tape = null;
     const H = o.depth, a = o.black, w = o.black + .8, tl = 2.4, hs = 6, zT = H - tl - hs - .5, rd = v => Math.round(v * 1e4) / 1e4;
-    const D = { miss, lost, width, height: bO[3] - bO[1], depth: H, bounds: bO, cable: !!cable, trouCable: cable ? cable[2] * 2 : 0, vis: vis ? vis.ou : '', visNon, visBesoin: Math.ceil(o.black + .8 + 2 * vR + .7 + vl + 2.4), pieces: O.length, n, litCut, keys: 0, ok: true, parts: [], area: S2.reduce((s, p) => s + area(p), 0) };
+    const D = { miss, lost, width, height: bO[3] - bO[1], depth: H, bounds: bO, cable: !!cable, trouCable: cable ? cable[2] * 2 : 0, vis: vis ? vis.ou : '', visNon, btn: !!btn, btnNon, btnBesoin, btnSort: Math.round((tige - bp) * 10) / 10, btnXY: btn && [btn.x, btn.y, lidX.filter(x => x < btn.x).length], visBesoin: Math.ceil(o.black + .8 + 2 * vR + .7 + vl + 2.4), pieces: O.length, n, litCut, keys: 0, ok: true, parts: [], area: S2.reduce((s, p) => s + area(p), 0) };
     const steps = Math.round(w / .2), sh2 = rd((steps - 1) * .2);
     const cuts = (s, tag, i, dx) => ({ g: tag, L: leftOf(paths[i], dx + s), cut: true });
     const keyAt = [];
@@ -676,7 +693,12 @@ const Enseigne = (() => {
       if (Rr) lv.push({ g: 'r', L: strip(lidX[i] - .05), cut: true }); if (L) lv.push({ g: 'l', L: strip(lidX[i - 1] + .05), cut: true });
       const enc = vis?.ou === 'socle' && lidX.filter(x => x < vis.x).length === i && vis.z[1] + vR + 1 > H - tl - hs ? [-1, 1].map(s => { const x = vis.x + s * vL / 2, l = vR + 1.2; return { g: 'N', L: polyline([[x - l, vis.y - 2], [x + l, vis.y - 2], [x + l, vis.y + o.wall + 6], [x - l, vis.y + o.wall + 6]]), cut: true }; }) : [];
       const fl = q => (!Rr || q('r')) && (!L || !q('l'));
-      D.parts.push({ kind: 'lid', i, name: `Couvercle${no}`, ...make([...cP, ...cA, ...cB, ...cH, ...lv, ...enc], [{ z0: rd(H - tl - hs), z1: rd(H - tl), f: q => fl(q) && q('A') && !q('B') && !(enc.length && q('N')) }, { z0: rd(H - tl), z1: H, f: q => fl(q) && q('P') && !q('H') }]) });
+      const ab = btn && lidX.filter(x => x < btn.x).length === i, re = (x0, y0, x1, y1, g) => ({ g, L: polyline([[btn.x + x0, btn.y + y0], [btn.x + x1, btn.y + y0], [btn.x + x1, btn.y + y1], [btn.x + x0, btn.y + y1]]), cut: true });
+      const cM = ab ? [re(-bA, -bc / 2, -bc / 2 - .2, bc / 2, 'M'), re(bc / 2 + .2, -bc / 2, bA, bc / 2, 'M'), ...(bp < bT ? [re(-bc / 2 - .15, -bc / 2 - .15, bc / 2 + .15, bc / 2 + .15, 'U')] : [])] : [];
+      const zl = [rd(H - tl - hs), rd(H - tl)], zm = rd(H - tl - bm), lay = []; if (ab && zl.every(z => Math.abs(z - zm) > .02)) zl.push(zm); zl.sort((a, b) => a - b);
+      for (let j = 0; j + 1 < zl.length; j++) { const bord = zl[j] > H - tl - hs - .01, mur = ab && zl[j] > zm - .01; lay.push({ z0: zl[j], z1: zl[j + 1], f: q => fl(q) && ((bord && q('A') && !q('B') && !(enc.length && q('N'))) || (mur && q('M'))) }); }
+      if (ab && bp < bT) lay.push({ z0: rd(H - tl), z1: rd(H - bp), f: q => fl(q) && q('P') && !q('H') && !q('U') }, { z0: rd(H - bp), z1: H, f: q => fl(q) && q('P') && !q('H') }); else lay.push({ z0: rd(H - tl), z1: H, f: q => fl(q) && q('P') && !q('H') });
+      D.parts.push({ kind: 'lid', i, name: `Couvercle${no}`, ...make([...cP, ...cA, ...cB, ...cH, ...lv, ...enc, ...cM], lay) });
     }
     keyAt.forEach((q, j) => D.parts.push({ kind: 'key', i: q.i, name: `Cle ${j + 1}`, ...make([{ g: 'K', L: bow(q, .1) }], [{ z0: zS, z1: rd(zT - .3), f: q => q('K') }]) }));
     const vol = t => D.parts.filter(p => t.includes(p.kind)).reduce((s, p) => s + p.B.vol, 0) / 1000;
