@@ -81,17 +81,22 @@ function textes() {
   $('resume').textContent = D ? `${mode === 'logo' ? 'Logo' : nom()}, ${Math.round(D.width / 10)} × ${Math.round(D.height / 10)} cm${qty > 1 ? `, × ${qty}` : ''}` : mode === 'logo' && !img ? 'Importe ton logo' : '';
   $('commander').disabled = !D || !R.ouverte; $('commander').textContent = R.ouverte ? 'Commander' : 'Bientôt ouvert';
 }
+const LARGE = 800; // largeur maximale en mm
+function trop(d) { // message sur l'aperçu quand la création est trop grande
+  $('trop').hidden = !d; if (!d) return; const m = etat(design()).margin, h = Math.floor(s.height * (LARGE - 5 - 2 * m) / (d.width - 2 * m) / 5) * 5, ok = h >= 40; $('tropt').textContent = mode === 'logo' ? 'Ton logo est trop grand' : 'Ton enseigne est trop grande';
+  $('tropd').textContent = `${Math.round(d.width / 10)} cm de large, 80 cm au maximum.${ok ? '' : mode === 'logo' ? ' Choisis un logo moins allongé.' : ' Choisis un texte plus court.'}`; $('tropb').hidden = !ok; $('tropb').textContent = `Réduire à ${String(h / 10).replace('.', ',')} cm`; $('tropb').onclick = () => { s.height = h; maj(); };
+}
 function dis(t) { $('alerte').textContent = t; $('alerte').hidden = !t; }
 let minuteur = 0, tour = 0, calcul = null, encore = false;
 function maj() { garde(); textes(); V?.paint(); tour++; $('commander').disabled = true; clearTimeout(minuteur); minuteur = setTimeout(calcule, 150); }
 async function calcule() {
   if (calcul) { encore = true; return; } calcul = (async () => { await 0; do {
-    encore = false; const n = tour; let d = null, m = '';
-    if (mode === 'logo' && !img) { D = null; V?.set(null); } else try {
+    encore = false; const n = tour; let d = null, m = '', gros = null;
+    if (mode === 'logo' && !img) { D = null; V?.set(null); trop(null); } else try {
       const q = propre(); if (!q.ok) throw Object.assign(Error(q.erreur), { clair: true }); const e = etat(q.design); let a = null; if (mode === 'logo') { bobVue = bobines(e, img); a = artDe(e, img, bobVue); } else bobVue = [];
-      d = await demande(dessin(mode, e, a)); if (d.miss?.length) m = `Cette écriture n'a pas : ${[...new Set(d.miss)].join(' ')}. Choisis-en une autre.`; else if (d.empty) m = mode === 'logo' ? 'Rien ne s\'allume. Choisis un autre rendu.' : 'C\'est trop petit. Choisis une taille plus grande.'; else if (!d.ok) m = 'Cette combinaison ne se fabrique pas bien. Change un peu la taille ou le style.'; else if (d.pieces > 1) m = 'Ton enseigne serait en plusieurs morceaux. Choisis une autre forme ou une autre écriture.'; else if (d.width > 800) m = 'C\'est trop large pour être fabriqué, 80 cm au maximum. Réduis la taille.'; if (m) d = null; else if (mode === 'logo' && d.lost > .03) m = 'Les plus petits détails du logo ne passent pas à cette taille. Agrandis-le pour les garder.';
-    } catch (x) { console.error(x); d = null; m = x.clair ? x.message : 'Cette combinaison ne passe pas. Change un réglage.'; }
-    if (n === tour) { if (d || mode === 'prenom' || img) { D = d; if (d) V?.set(d); } dis(m); textes(); }
+      d = await demande(dessin(mode, e, a)); if (d.miss?.length) m = `Cette écriture n'a pas : ${[...new Set(d.miss)].join(' ')}. Choisis-en une autre.`; else if (d.empty) m = mode === 'logo' ? 'Rien ne s\'allume. Choisis un autre rendu.' : 'C\'est trop petit. Choisis une taille plus grande.'; else if (!d.ok) m = 'Cette combinaison ne se fabrique pas bien. Change un peu la taille ou le style.'; else if (d.pieces > 1) m = 'Ton enseigne serait en plusieurs morceaux. Choisis une autre forme ou une autre écriture.'; if (!m && d.width > LARGE) { gros = d; d = null; } else if (m) d = null; else if (mode === 'logo' && d.lost > .03) m = 'Les plus petits détails du logo ne passent pas à cette taille. Agrandis-le pour les garder.';
+    } catch (x) { if (!x.clair) console.error(x); d = null; m = x.clair ? x.message : 'Cette combinaison ne passe pas. Change un réglage.'; }
+    if (n === tour) { if (d || mode === 'prenom' || img) { D = d; if (d || gros) V?.set(d || gros); } trop(gros); dis(m); textes(); }
   } while (encore); calcul = null; })();
 }
 

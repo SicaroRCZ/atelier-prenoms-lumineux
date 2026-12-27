@@ -180,7 +180,7 @@ async function dessine() {
 const plateau = () => s.bed === 330 ? '330 × 320 mm' : `${s.bed} × ${s.bed} mm`;
 const shrinkTo = () => D ? Math.max(25, Math.floor(s.height * (s.bed - 8 - 2 * s.margin) / (D.width - 2 * s.margin))) : s.height;
 function resultat() {
-  const n = D ? D.n : 1, haut = D && D.height > (s.bed === 330 ? 320 : s.bed) - 4;
+  const n = D ? D.n : 1, haut = D && D.height > (s.bed === 330 ? 312 : s.bed - 4);
   $('dim').textContent = D ? `${Math.round(D.width)} × ${Math.round(D.height)} × ${s.depth} mm` : '–';
   $('fit').textContent = !D ? '' : haut ? `Trop haut pour ton plateau de ${plateau()}. Réduis la hauteur.` : n > 1 ? `Coupé en ${n} morceaux, chacun tient sur ton plateau.` : `Tient en un seul morceau sur ton plateau de ${plateau()}.`;
   $('cut').hidden = $('cuttip').hidden = n < 2; document.querySelector('[data-v=split]').hidden = n < 2; if (n < 2 && view === 'split') { view = 'front'; V?.go(view); marks(); }
@@ -189,7 +189,14 @@ function resultat() {
   if (D && !opts.some(o => o[0] === s.what)) s.what = 'all'; $('what').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join(''); $('what').value = s.what;
   $('layers').textContent = `Si tu ouvres ce STEP dans Bambu Studio : les deux couleurs se mélangent seulement sur les ${fr(s.black + .8)} premiers millimètres. Garde des couches de 0,2 mm à cet endroit, puis passe à 0,12 mm pour de beaux côtés.`;
   { const c = mode === 'logo' && D?.conseil && D.conseil > s.height ? D.conseil : 0; $('conseil').hidden = !c; $('conseil').textContent = `Agrandir à ${c} mm pour garder les détails`; }
-  V?.set(D); money(); led(); visUI(); btnUI();
+  tropGrand(haut); V?.set(D); money(); led(); visUI(); btnUI();
+}
+
+// message sur l'aperçu quand la pièce dépasse le plateau
+function tropGrand(haut) {
+  const large = D && D.n > 1, logo = mode === 'logo'; let h = !D ? 0 : haut ? Math.floor(s.height * ((s.bed === 330 ? 310 : s.bed - 6) - 2 * s.margin) / (D.height - 2 * s.margin)) : shrinkTo(); if (haut && large && logo) h = Math.min(h, shrinkTo()); $('trop').hidden = !haut && !(large && logo); if ($('trop').hidden) return;
+  $('trop').classList.toggle('avis', !haut); $('tropt').textContent = haut ? `${logo ? 'Logo' : 'Prénom'} trop grand` : 'Logo trop large'; $('tropd').textContent = haut ? `${Math.round(D.height)} mm de haut, ${s.bed === 330 ? 312 : s.bed - 4} au maximum sur ton plateau.` : `${Math.round(D.width)} mm de large : il sera coupé en ${D.n} morceaux.`;
+  $('tropb').hidden = h < 25 || h >= s.height; $('tropb').textContent = `Réduire à ${h} mm`; $('tropb').onclick = () => { s.height = h; tout(); };
 }
 
 // --- prix ---
