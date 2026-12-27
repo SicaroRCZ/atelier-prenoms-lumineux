@@ -434,6 +434,8 @@ function start(h) {
   if (!localStorageVu()) for (const k in st) st[k].bed = 330; // ancienne version : passe au plateau de l'A2L
   if (h?.prenom) { Object.assign(st.prenom, h.prenom); Object.assign(st.logo, h.logo); Object.assign(P, h.P); Object.assign(e, h.e); }
   mode = e.mode === 'logo' ? 'logo' : 'prenom'; Object.assign(cur, e.cur); if (STEPS.some(x => x[0] === e.step)) step = e.step; s = st[mode]; if (!catOf(st.prenom.font)) st.prenom.font = DEF.font; cat = catOf(st.prenom.font);
+  const o = lire('enseigne-ouvre', null); if (o?.s && st[o.mode]) { try { localStorage.removeItem('enseigne-ouvre'); } catch { /* lecture seule */ } mode = o.mode; s = st[mode]; Object.assign(s, mode === 'logo' ? LOGO : DEF, o.s, { roles: { ...o.s.roles } }); cur[mode] = ''; step = 'fichiers'; if (!catOf(st.prenom.font)) st.prenom.font = DEF.font; cat = catOf(st.prenom.font); setTimeout(() => toast(`Commande ${o.nom} ouverte.`), 600); }
+  if (window.claude) $('cmds').hidden = true; // dans Claude, les commandes ne sont pas joignables
   build(); polices(); va(step); tarifs(); marks(); tout(); note(true); openLogo(st.logo.src, st.logo.name);
   apercu($('stage'), () => ({ s, on, vue: view, bob: bobVue }), m => $('wait').textContent = m).then(v => { V = v; if (v) { $('wait').remove(); v.set(D); led(); } });
 }

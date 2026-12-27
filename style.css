@@ -93,3 +93,6 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(760px,calc(100vw - 20p
 #rendus canvas{width:100%;height:92px;object-fit:contain}#planbox{position:relative;background:repeating-conic-gradient(light-dark(#ddd5ce,#3a302a) 0 25%,light-dark(#f7f2ee,#2b2320) 0 50%) 0 0/20px 20px;border-radius:12px;padding:14px 34px;display:grid;justify-items:center}#plan{max-width:100%;max-height:min(52vh,420px);touch-action:none;cursor:crosshair;display:block}
 #lasso{position:absolute;border:3px dashed #fff;outline:2px solid #1d1512;border-radius:4px;pointer-events:none}#lasso[hidden]{display:none}#gomme:disabled{opacity:.45}
 #bob{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;font-size:14px}#bob>*{display:grid;gap:6px;font-weight:400}#bob i,#bob input{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0;display:block}#bob input{padding:4px;background:var(--bg)}
+a.ic{color:inherit}
+@media(max-width:480px){h1 span{display:none}}
+@media(max-width:480px){#open{max-width:82px}}

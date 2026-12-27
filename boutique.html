@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Crée ton enseigne lumineuse</title>
+<meta name="description" content="Écris un prénom ou importe ton logo, choisis ta lumière et commande ton enseigne LED fabriquée à la demande.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0b0a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230d0b0a'/%3E%3Cpath d='M9 24 14 8h4l5 16h-4l-1-4h-4l-1 4z' fill='%23ffe2a8'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/ui/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="boutique.css">
+</head><body>
+<p id="demo" hidden>Démonstration, aucun vrai paiement</p>
+<header><p id="marque">Enseigne lumineuse</p><button id="moi" class="rond" aria-label="Mon compte"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4.500-7 8-7s7 2 8 7"/></svg></button></header>
+<main>
+<div id="scene"><p id="attente">Ton aperçu arrive…</p>
+<div id="vues"><button data-v="front">Face</button><button data-v="back">Dos</button><button id="lum" aria-pressed="true">Allumé</button></div></div>
+<div id="cote">
+<nav id="onglets" aria-label="Étapes"></nav>
+<p id="alerte" role="status" hidden></p>
+<div id="pan">
+<section data-p="creer">
+<h1>Mets-le en lumière.</h1>
+<div class="seg" id="mode"><button data-s="prenom">Un prénom</button><button data-s="logo">Mon logo</button></div>
+<div data-m="prenom" class="g"><label for="nom">Prénom ou mot</label><input id="nom" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Nathan" enterkeyhint="done">
+<h2>Une ambiance pour commencer</h2><div class="rail large" id="modeles"></div>
+<h2>L'écriture</h2><div class="rail large" id="polices"></div><button class="lien" data-tout="polices">Voir toutes les écritures</button></div>
+<div data-m="logo" class="g"><input type="file" id="fichier" accept="image/*" hidden>
+<button id="depot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 9.500 12 4.500l5 5M5 19.500h14"/></svg><b id="depotnom">Importer mon logo</b><span>PNG, SVG, JPG ou une photo prise bien en face</span></button>
+<div class="g" id="logook" hidden><h2>Choisis ton rendu</h2><div class="rail large" id="rendus"></div>
+<h2>Touche une zone pour la changer</h2><div class="seg" id="outil"><button data-s="l">Allumer</button><button data-s="d">Éteindre</button><button data-s="o">Retirer</button></div>
+<canvas id="plan" role="img" aria-label="Ton logo à retoucher"></canvas><button class="lien" id="annule" hidden>Annuler mes retouches</button>
+<h2>La façade</h2><div class="seg" id="facade"><button data-s="blanc">Blanche</button><button data-s="couleur">Couleurs du logo</button></div></div></div>
+</section>
+<section data-p="style">
+<h2>Ce qui s'allume</h2><div class="rail" id="style"></div><button class="lien" data-tout="style">Voir tous les effets</button>
+<h2>La forme</h2><div class="rail" id="shape"></div><button class="lien" data-tout="shape">Voir toutes les formes</button>
+<label class="choix"><span><b>Cadre lumineux</b>Une ligne de lumière tout autour</span><input type="checkbox" id="frame" role="switch"></label>
+<div data-m="prenom" class="g"><h2>Un symbole</h2><div class="rail petit" id="symbol"></div><button class="lien" data-tout="symbol">Voir tous les symboles</button>
+<div class="seg" id="symPos"><button data-s="start">Avant</button><button data-s="end">Après</button><button data-s="both">Deux côtés</button></div></div>
+</section>
+<section data-p="lumiere">
+<h2>La couleur de la lumière</h2><div class="seg" id="light"><button data-s="uni">Unie</button><button data-s="grad">Dégradé</button><button data-s="rgb">Arc-en-ciel</button></div>
+<div class="pastilles" id="glowc"></div><div class="g" id="deux"><h3>Deuxième couleur</h3><div class="pastilles" id="glow2"></div></div>
+<h2>Le mouvement</h2><div class="rail puces" id="anim"></div>
+<h2>La couleur du corps</h2><div class="pastilles" id="bodyc"></div>
+</section>
+<section data-p="taille">
+<h2>La taille</h2><div class="seg" id="tailles"></div>
+<label for="height" class="mesure"><span>Hauteur du dessin</span><output id="cm"></output></label><input type="range" id="height" min="40" max="150" step="5"><p class="note" id="reel"></p>
+<h2>Les options</h2>
+<label class="choix"><span><b>Bouton au dos</b>Allumer, éteindre et changer d'effet</span><em id="p-btn"></em><input type="checkbox" id="btn" role="switch"></label>
+<label class="choix"><span><b>Réglages au téléphone</b>Couleurs et effets sur le Wi-Fi de l'enseigne</span><em id="p-wifi"></em><input type="checkbox" id="ledWifi" role="switch"></label>
+<div class="choix"><span id="l-qte"><b>Quantité</b>Le même modèle</span><div class="pas" role="group" aria-labelledby="l-qte"><button id="moins" aria-label="Une de moins">−</button><output id="qte">1</output><button id="plus" aria-label="Une de plus">+</button></div></div>
+<h2>Dans la boîte</h2><ul class="note"><li>Ton enseigne assemblée et testée</li><li>Son alimentation USB et son câble</li><li id="delai"></li></ul>
+</section>
+<button id="suite"></button>
+<footer><a href="conditions.html">Conditions, mentions légales et confidentialité</a></footer>
+</div></div></main>
+<div id="barre"><div><p id="total" aria-live="polite">–</p><p id="resume"></p></div><button id="commander">Commander</button></div>
+<dialog id="tiroir" aria-labelledby="titre"><div class="haut"><button class="rond" id="retour" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><h2 id="titre"></h2><button class="rond" id="ferme" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="vue"></div></dialog>
+<noscript><p style="padding:24px">Active JavaScript pour créer ton enseigne.</p></noscript>
+<script src="vendor/clipper.js"></script><script src="trace.js"></script><script type="module" src="boutique.js"></script>
+</body></html>

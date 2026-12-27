@@ -1,0 +1,4 @@
+[functions.commander]
+verify_jwt = false
+[functions.paiement]
+verify_jwt = false
