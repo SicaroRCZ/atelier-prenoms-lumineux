@@ -28,11 +28,12 @@ export async function apercu(box, etat, raté) {
     }` }), km = new T.MeshStandardMaterial({ color: '#c96f3b', roughness: .6 }), rouge = new T.MeshBasicMaterial({ color: '#ff3b2b' }), grp = new T.Group(); let items = []; sc.add(grp);
   // façade en couleurs : la même lumière, vue à travers une bobine teintée
   const teintes = {}, teinte = c => { const t = teintes[c] ||= [new T.ShaderMaterial({ uniforms: { ...U, fil: { value: new T.Vector3() } }, vertexShader: lm.vertexShader, fragmentShader: lm.fragmentShader }), new T.MeshStandardMaterial({ roughness: .55 })], k = new T.Color((bob || [])[c - 1] || '#ffffff'); t[0].uniforms.fil.value.set(k.r, k.g, k.b); t[1].color.copy(k); return t; };
+  const force = .42; // clarté du halo sur le sol
   const still = matchMedia('(prefers-reduced-motion:reduce)');
   const tint = () => { U.a.value.set(s.glowc); U.b.value.set(s.glow2); U.mode.value = { uni: 0, grad: 1, rgb: 2 }[s.light] || 0; U.an.value = bande ? 5 : still.matches ? 0 : { breathe: 1, flow: 2, chase: 3, twinkle: 4 }[s.anim] || 0; U.x0.value = d.bounds[0]; U.w.value = d.width; };
   const VW = { front: [-.42, .2, 0], open: [2.55, .32, 1], back: [2.75, .03, 0], split: [2.7, .5, 1], dessous: [-.35, -.85, 0] }; const lampe = new T.DirectionalLight(0xffffff, 0); lampe.position.set(120, -300, 160); sc.add(lampe); let yaw = -.42, pit = .2, ex = 0, goal = null, d = null, queued = 0;
   let zoom = 1;
-  const peintBande = () => { const l = bande(), n = l.length, m = [0, 0, 0]; for (let i = 0; i < 128; i++) { const q = i / 127 * (n - 1), j = Math.floor(q), f = q - j, a = l[j], b = l[Math.min(n - 1, j + 1)]; for (let c = 0; c < 3; c++) { const v = a[c] + (b[c] - a[c]) * f; bandeD[i * 4 + c] = v; m[c] += v / 128; } } bandeT.needsUpdate = true; haloM.color.setRGB(...m.map(v => v / 255), T.SRGBColorSpace).multiplyScalar(on ? .2 : 0); };
+  const peintBande = () => { const l = bande(), n = l.length, m = [0, 0, 0]; for (let i = 0; i < 128; i++) { const q = i / 127 * (n - 1), j = Math.floor(q), f = q - j, a = l[j], b = l[Math.min(n - 1, j + 1)]; for (let c = 0; c < 3; c++) { const v = a[c] + (b[c] - a[c]) * f; bandeD[i * 4 + c] = v; m[c] += v / 128; } } bandeT.needsUpdate = true; haloM.color.setRGB(...m.map(v => v / 255), T.SRGBColorSpace).multiplyScalar(on ? force : 0); };
   const frame = () => {
     queued = 0; ({ s, on, vue, bob } = etat());
     if (goal) { const k = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : .16; yaw += (goal[0] - yaw) * k; pit += (goal[1] - pit) * k; ex += (goal[2] - ex) * k; if (Math.abs(goal[0] - yaw) + Math.abs(goal[1] - pit) + Math.abs(goal[2] - ex) < .003) goal = null; else ask(); }
@@ -66,9 +67,9 @@ export async function apercu(box, etat, raté) {
     },
     paint() {
       ({ s, on, vue, bob } = etat());
-      const wall = getComputedStyle(box).backgroundColor, dark = getComputedStyle(document.documentElement).colorScheme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme:dark)').matches), c = new T.Color(wall); sc.background = c; deskM.color.set(dark ? 0x9a7a66 : 0xd9b59b); sc.fog = new T.Fog(c, 500, 2200);
+      const wall = getComputedStyle(box).backgroundColor, dark = getComputedStyle(document.documentElement).colorScheme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme:dark)').matches), c = new T.Color(wall); sc.background = c; { const sol = getComputedStyle(box).getPropertyValue('--sol').trim(); deskM.color.set(sol || (dark ? 0x9a7a66 : 0xd9b59b)); if (sol) hemi.groundColor.set(sol); } sc.fog = new T.Fog(c, 500, 2200);
       hemi.intensity = (on ? 1.5 : 2.2) * (dark ? .6 : 1); sun.intensity = (on ? 1.3 : 2.4) * (dark ? .6 : 1);
-      bm.color.set(s.bodyc); if (s.bodyc === '#1b1a1a') bm.color.set('#2c2a29'); for (const m of items) if (m.userData.kind === 'white') m.material = on ? lm : wm; else if (m.userData.kind === 'teinte') m.material = teinte(m.userData.c)[on ? 0 : 1]; if (d) tint(); const hc = new T.Color(s.light === 'rgb' ? '#e8dcff' : s.glowc); if (s.light === 'grad') hc.lerp(new T.Color(s.glow2), .5); haloM.color.copy(hc).multiplyScalar(on ? .2 : 0); ask();
+      bm.color.set(s.bodyc); if (s.bodyc === '#1b1a1a') bm.color.set('#2c2a29'); for (const m of items) if (m.userData.kind === 'white') m.material = on ? lm : wm; else if (m.userData.kind === 'teinte') m.material = teinte(m.userData.c)[on ? 0 : 1]; if (d) tint(); const hc = new T.Color(s.light === 'rgb' ? '#e8dcff' : s.glowc); if (s.light === 'grad') hc.lerp(new T.Color(s.glow2), .5); haloM.color.copy(hc).multiplyScalar(on ? force : 0); ask();
     },
     photo() { // vignette pour « Mes créations »
       const y = yaw, p = pit, e = ex, z = zoom, g = goal; yaw = -.42; pit = .2; ex = 0; zoom = 1; goal = null; frame(); const c = document.createElement('canvas'); c.width = 280; c.height = 180; const q = R.domElement, k = Math.max(280 / q.width, 180 / q.height); c.getContext('2d').drawImage(q, (280 - q.width * k) / 2, (180 - q.height * k) / 2, q.width * k, q.height * k); yaw = y; pit = p; ex = e; zoom = z; goal = g; ask(); return c.toDataURL('image/jpeg', .72);

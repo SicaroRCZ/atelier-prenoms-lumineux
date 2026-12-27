@@ -32,16 +32,17 @@ const row = ([k, l, a, b, p, u, h]) => `<div class="r" data-k="${k}"><label for=
 const ALL = Object.values(SLIDERS).flat();
 const FAMS = { style: STYLES, shape: SHAPES, symbol: SYMBOLS }, fam = {}, vu = {}; // familles de vignettes, famille ouverte, dernier choix affiché
 const COUTS = [
-  ['Filament', '#7d675b', ['noir', 'blanc'], [['noir', 'Filament du corps, le kilo', '€'], ['blanc', 'Filament blanc de façade, le kilo', '€'], ['pertes', 'Impressions ratées', '%']], c => `${Math.round(c.gNoir)} g pour le corps, ${Math.round(c.gBlanc)} g de blanc`],
-  ['Ruban LED', '#e0a83c', ['led'], [['led', 'Ruban WS2812B, le mètre', '€']], c => `${fr(c.metres)} m, environ ${c.leds} LED`],
-  ['Électronique', '#1f6f8b', ['elec'], [['ctrl', 'Contrôleur (ESP32)', '€'], ['alim', 'Alimentation 5 V', '€'], ['petit', 'Fils, fusible, résistance', '€'], ['autre', 'Autre composant', '€']], () => 'Par pièce'],
-  ['Machine', '#8a8d91', ['machine'], [['hours', 'Temps d\'impression', 'h'], ['watt', 'Consommation moyenne', 'W'], ['kwh', 'Électricité, le kWh', '€'], ['usure', 'Usure, par heure', '€']], c => `${fr(c.h, 1)} h d'impression${s.hours ? '' : ', estimation'}`],
-  ['Ton travail', '#b5563a', ['travail'], [['minutes', 'Temps par pièce', 'min'], ['taux', 'Ton heure', '€']], () => `${fr(+P.minutes || 0)} min à ${fr(+P.taux || 0)} € de l'heure`],
-  ['Emballage et envoi', '#7d5ba6', ['envoi'], [['emb', 'Emballage', '€'], ['port', 'Envoi à ta charge', '€']], () => 'Par pièce'],
-  ['Frais de vente', '#c9628f', null, [['frais', 'Commission de la plateforme', '%'], ['fixe', 'Frais fixes par vente', '€'], ['tva', 'TVA à ajouter', '%']], c => `${fr(+P.frais || 0)} % et ${eur(+P.fixe || 0)}${+P.tva ? `, TVA ${fr(+P.tva)} %` : ', sans TVA'}`]
+  ['Filament', '#3a4f85', ['noir', 'blanc'], [['noir', 'Filament du corps, le kilo', '€'], ['blanc', 'Filament blanc de façade, le kilo', '€'], ['pertes', 'Impressions ratées', '%']], c => `${Math.round(c.gNoir)} g pour le corps, ${Math.round(c.gBlanc)} g de blanc`],
+  ['Ruban LED', '#f0b429', ['led'], [['led', 'Ruban WS2812B, le mètre', '€']], c => `${fr(c.metres)} m, environ ${c.leds} LED`],
+  ['Électronique', '#2f7de0', ['elec'], [['ctrl', 'Contrôleur (ESP32)', '€'], ['alim', 'Alimentation 5 V', '€'], ['petit', 'Fils, fusible, résistance', '€'], ['autre', 'Autre composant', '€']], () => 'Par pièce'],
+  ['Machine', '#8b98b8', ['machine'], [['hours', 'Temps d\'impression', 'h'], ['watt', 'Consommation moyenne', 'W'], ['kwh', 'Électricité, le kWh', '€'], ['usure', 'Usure, par heure', '€']], c => `${fr(c.h, 1)} h d'impression${s.hours ? '' : ', estimation'}`],
+  ['Ton travail', '#e0574f', ['travail'], [['minutes', 'Temps par pièce', 'min'], ['taux', 'Ton heure', '€']], () => `${fr(+P.minutes || 0)} min à ${fr(+P.taux || 0)} € de l'heure`],
+  ['Emballage et envoi', '#7a5bd0', ['envoi'], [['emb', 'Emballage', '€'], ['port', 'Envoi à ta charge', '€']], () => 'Par pièce'],
+  ['Frais de vente', '#d6579a', null, [['frais', 'Commission de la plateforme', '%'], ['fixe', 'Frais fixes par vente', '€'], ['tva', 'TVA à ajouter', '%']], c => `${fr(+P.frais || 0)} % et ${eur(+P.fixe || 0)}${+P.tva ? `, TVA ${fr(+P.tva)} %` : ', sans TVA'}`]
 ];
 function build() {
-  $('steps').innerHTML = STEPS.map(([k, l, p]) => `<button data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</button>`).join('');
+  $('steps').innerHTML = STEPS.filter(x => x[0] !== 'ventes').map(([k, l, p]) => `<button data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</button>`).join('');
+  $('lieu').hidden = !!window.claude; $('lieu').onclick = e => { const b = e.target.closest('button'); if (b) va(b.dataset.l === 'ventes' ? 'ventes' : pas); };
   $('steps').onclick = e => { const b = e.target.closest('button'); if (b) va(b.dataset.k); };
   $('next').onclick = () => va(STEPS[(STEPS.findIndex(x => x[0] === step) + 1) % STEPS.length][0]);
   for (const k in SLIDERS) $('r-' + k).innerHTML = SLIDERS[k].map(row).join('');
@@ -125,7 +126,8 @@ function hasard() {
   if (m.style === 'contour') m.spacing = 8; if (m.shape !== 'silhouette' && m.style !== 'negatif') m.decor = si(.4, () => un(cle(DECORS)), '');
   const f = si(.5, () => un(SLIDERS.forme), null); if (f) m[f[0]] = Math.round((f[2] + Math.random() * (f[3] - f[2])) * .6 / f[4]) * f[4]; return m;
 }
-function va(k) { step = k; $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = k === 'code' || k === 'ventes'; document.body.classList.toggle('ventes', k === 'ventes'); if (k === 'ventes') ventes(); if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][0] === 'code' ? 'code LED' : STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); led(); if (mode === 'logo' && k === 'creer') zones(); }
+let pas = 'creer'; // dernière étape ouverte dans l'atelier
+function va(k) { step = k; if (k !== 'ventes') pas = k; press($('lieu'), b => (b.dataset.l === 'ventes') === (k === 'ventes')); $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = k === 'code' || k === 'ventes'; document.body.classList.toggle('ventes', k === 'ventes'); if (k === 'ventes') ventes(); if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][0] === 'code' ? 'code LED' : STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); led(); if (mode === 'logo' && k === 'creer') zones(); }
 function change(m) { if (m === mode) return; note(true); save(); mode = m; s = st[m]; view = 'front'; V?.go(view); if (m === 'logo') zones(); fleches(); tout(); }
 
 // --- polices : une famille se charge quand on l'ouvre ---
@@ -448,7 +450,7 @@ async function ventes() {
   catch (e) { if (n === venteT) dit(e.clair ? e.message : 'Tes commandes ne se chargent pas. Réessaie dans un instant.'); }
 }
 function peinsVentes() {
-  if (!recues) return; const b = $('steps').querySelector('[data-k=ventes]'), nb = recues.filter(c => c.statut === 'payee').length; b.querySelector('b')?.remove(); if (nb) b.insertAdjacentHTML('beforeend', `<b aria-label="${nb} à fabriquer">${nb}</b>`);
+  if (!recues) return; const b = $('lieu').querySelector('[data-l=ventes]'), nb = recues.filter(c => c.statut === 'payee').length; b.querySelector('b')?.remove(); if (nb) b.insertAdjacentHTML('beforeend', `<b aria-label="${nb} à fabriquer">${nb}</b>`);
   $('vbox').hidden = false; press($('vper'), x => x.dataset.s === periode); const j = new Date(), l = recues.filter(c => { const d = new Date(c.paye || c.cree); return periode === 'tout' || d.getFullYear() === j.getFullYear() && (periode === 'an' || d.getMonth() === j.getMonth()); });
   const g = l.map(c => connue(c.id) ? benefice(c, connue(c.id), P) : null), attend = l.filter((c, i) => !g[i] && !aMesurer.has(c.id)), rate = l.filter((c, i) => !g[i] && aMesurer.get(c.id) === 'rate').length, reste = g.filter(x => !x).length - rate, som = f => g.reduce((a, x) => a + (x ? f(x) : 0), 0), gain = som(x => x.gain);
   $('vsum').innerHTML = `<div><dt>Commandes</dt><dd>${l.length}</dd></div><div><dt>Ventes</dt><dd>${eur(l.reduce((a, c) => a + +c.detail.total, 0))}</dd></div><div class="gros${gain < 0 ? ' perte' : ''}"><dt>Ton bénéfice</dt><dd>${reste && !g.some(Boolean) ? 'calcul…' : eur(gain)}</dd></div>`;

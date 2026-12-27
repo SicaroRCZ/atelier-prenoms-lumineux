@@ -4,19 +4,17 @@
 <meta name="description" content="Crée un prénom ou un logo lumineux à imprimer en 3D : aperçu 3D, prix de vente calculé et fichier STEP.">
 <meta name="claude:search" content="Atelier pour créer un prénom ou un logo lumineux à imprimer en 3D, en sept étapes : création, style, couleurs, taille, prix, fichiers, code LED pour ESP32. Aperçu 3D, 111 polices, 37 styles lumineux, 12 formes de corps, 75 symboles, calcul du prix de vente avec filaments, électronique, temps et marge, créations enregistrées, export STEP pour Bambu Studio ou Fusion 360. Lampe prénom LED, lightbox, name sign generator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#1d1512">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1512'/%3E%3Cpath d='M9 24 14 8h4l5 16h-4l-1-4h-4l-1 4z' fill='%23ffe2a8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap">
+<meta name="theme-color" content="#13203f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313203f'/%3E%3Cpath d='M10 25V8h7.500a5.500 5.500 0 0 1 0 11H13' fill='none' stroke='%23ffe2a8' stroke-width='4.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/ui/mona.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head><body>
 <header>
-<h1>Atelier<span> lumineux</span></h1>
-<button id="undo" class="ic" aria-label="Annuler" title="Annuler" disabled><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M5 12h9a5 5 0 0 1 0 10h-2"/></svg></button>
-<button id="redo" class="ic" aria-label="Rétablir" title="Rétablir" disabled><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5M19 12h-9a5 5 0 0 0 0 10h2"/></svg></button>
-<button id="open" class="hb">Mes créations</button><button id="keep" class="hb main">Enregistrer</button>
+<h1>Prénéon</h1><div id="lieu"><button data-l="creer">Atelier</button><button data-l="ventes">Ventes</button></div>
+<button id="open" class="hb" aria-label="Mes créations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Mes créations</span></button><button id="keep" class="hb main" aria-label="Enregistrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.500L6 20V5a1 1 0 0 1 1-1z"/></svg><span>Enregistrer</span></button>
 </header>
 <main>
-<div id="stage"><p id="wait">Chargement de l'aperçu…</p><p id="info"></p><div id="trop" role="alert" hidden><p><b id="tropt"></b><span id="tropd"></span></p><button id="tropb"></button></div>
+<div id="stage"><p id="wait">Chargement de l'aperçu…</p><p id="info"></p><div id="retours"><button id="undo" class="ic" aria-label="Annuler" title="Annuler" disabled><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M5 12h9a5 5 0 0 1 0 10h-2"/></svg></button><button id="redo" class="ic" aria-label="Rétablir" title="Rétablir" disabled><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5M19 12h-9a5 5 0 0 0 0 10h2"/></svg></button></div><div id="trop" role="alert" hidden><p><b id="tropt"></b><span id="tropd"></span></p><button id="tropb"></button></div>
 <div id="views"><button data-v="front">Devant</button><button data-v="open">Ouvert</button><button data-v="back">Dos</button><button data-v="split" hidden>Morceaux</button><button id="led">LED</button></div></div>
 <div id="side">
 <p id="msg" role="status" hidden></p>
