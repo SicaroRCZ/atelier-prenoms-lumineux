@@ -7,7 +7,7 @@ export const REGLAGES = {
   bouton: 4, wifi: 5,                         // options
   port: { BE: 6.9, FR: 12, LU: 12, NL: 12 }, retrait: true, gratuit: 0, // livraison ; gratuit : à partir de (0 = jamais)
   delai: '7 à 14 jours', rayon: '',
-  nom: '', responsable: '', adresse: '', bce: '', email: '', tel: '', tva: '' // affichés dans les mentions légales
+  nom: 'Prénéon', responsable: '', adresse: '', bce: '', email: '', tel: '', tva: '' // affichés dans les mentions légales
 };
 export const PAYS = { BE: 'Belgique', FR: 'France', LU: 'Luxembourg', NL: 'Pays-Bas' };
 export const OBLIGATOIRES = [['nom', 'Nom de l\'enseigne'], ['responsable', 'Nom et prénom ou société'], ['adresse', 'Adresse'], ['bce', 'Numéro d\'entreprise'], ['email', 'E-mail'], ['tva', 'Régime de TVA']];
