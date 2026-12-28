@@ -8,7 +8,7 @@ const base = async (chemin: string, o: RequestInit = {}) => { const r = await fe
 
 async function session(c: any) {
   const f = new URLSearchParams({ mode: 'payment', locale: 'fr', customer_email: c.email, client_reference_id: c.id, 'metadata[commande]': c.id, 'payment_intent_data[metadata][commande]': c.id, 'payment_intent_data[description]': `Commande ${c.numero}`,
-    success_url: `${SITE}/boutique.html#merci=${c.id}`, cancel_url: `${SITE}/boutique.html#commandes`, expires_at: String(Math.floor(Date.now() / 1000) + 3600) });
+    success_url: `${SITE}/boutique.html#merci=${c.id}`, cancel_url: `${SITE}/mon-compte.html`, expires_at: String(Math.floor(Date.now() / 1000) + 3600) });
   const lignes = [[`${c.detail.lignes[0][0]} « ${c.design.s.name} »`, Math.round(c.detail.unite * 100), c.detail.qty], ...(c.port_centimes ? [['Livraison', c.port_centimes, 1]] : [])];
   lignes.forEach(([n, v, q], i) => { f.set(`line_items[${i}][quantity]`, String(q)); f.set(`line_items[${i}][price_data][currency]`, 'eur'); f.set(`line_items[${i}][price_data][unit_amount]`, String(v)); f.set(`line_items[${i}][price_data][product_data][name]`, String(n)); });
   const r = await fetch(`${STRIPE}/v1/checkout/sessions`, { method: 'POST', headers: { authorization: `Bearer ${env('STRIPE_SECRET_KEY')}`, 'content-type': 'application/x-www-form-urlencoded' }, body: f }), j = await r.json();

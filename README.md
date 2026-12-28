@@ -32,13 +32,14 @@ Les créations, les tarifs et les logos restent dans le navigateur. Rien n'est e
 ## Boutique pour les clients
 
 - `boutique.html` : page des clients (création, prix, compte, commande). `commandes.html` : espace vendeur. `conditions.html` : conditions et mentions légales.
+- `mon-compte.html` et `mon-compte.js` : page du client (commandes, adresses, informations).
 - `tarif.js` : barème et contrôle des commandes, copié dans `supabase/functions/_shared/tarif.js`. **Après chaque changement, recopie-le et redéploie les fonctions.**
 - `boutique-config.js` : vide = démonstration. Rempli avec l'adresse et la clé publique Supabase = vraie boutique.
 
 ### Mise en service
 
 1. **Hébergement** : GitHub Pages interdit les boutiques. Publier ce dépôt sur un hébergeur qui les accepte (Cloudflare, Netlify).
-2. **Supabase** : appliquer `supabase/migrations`, déployer les fonctions `commander` et `paiement` (sans vérification JWT, elles contrôlent elles-mêmes), mettre l'adresse du site dans les URL autorisées de l'authentification, et brancher un serveur d'e-mails (SMTP).
+2. **Supabase** : appliquer `supabase/migrations`, déployer les fonctions `commander`, `paiement` et `compte` (sans vérification JWT, elles contrôlent elles-mêmes), mettre l'adresse du site dans les URL autorisées de l'authentification, et brancher un serveur d'e-mails (SMTP).
 3. **Stripe** : créer un webhook vers `/functions/v1/paiement` avec `checkout.session.completed`, `checkout.session.async_payment_succeeded` et `charge.refunded`.
 4. **Secrets des fonctions** : `SITE_URL` (adresse du site, sans `/` final), `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Ils ne vont jamais dans ce dépôt.
 5. **Compte vendeur** : créer un compte dans la boutique, puis `insert into public.admins select id from auth.users where email = '...';`

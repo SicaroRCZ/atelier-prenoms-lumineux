@@ -2,3 +2,5 @@
 verify_jwt = false
 [functions.paiement]
 verify_jwt = false
+[functions.compte]
+verify_jwt = false
