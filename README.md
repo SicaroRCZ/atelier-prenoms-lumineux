@@ -48,10 +48,3 @@ Les créations, les tarifs et les logos restent dans le navigateur. Rien n'est e
 `ventes.js` calcule le bénéfice de chaque commande payée, d'après les tarifs de l'étape Prix (gardés dans le navigateur). Il sert à l'onglet Ventes de l'atelier et à `commandes.html`.
 
 Design : police Mona Sans (`fonts/ui/mona.woff2`), bleu nuit `#13203f` et lumière `#ffe2a8`. Dans la boutique, l'interrupteur de l'aperçu change `data-theme` : `dark` allumée, `light` éteinte. Le sol de l'aperçu 3D suit la variable `--sol`.
-
-## Néons
-
-- `neon/*.json` : écritures d'une seule ligne (centre du trait des polices libres, voir `licences/`), avec le crénage. Unité : 1000 par cadratin.
-- `neon.js` : calcul (Web Worker). Trace les tubes, les coupe aux croisements et aux angles trop vifs, puis construit le support : rainure, passages et rainures de fils au dos, accroches, tenons entre morceaux.
-- `neons.js` : catalogue et réglages de départ, communs à la boutique et à l'atelier. `neon-atelier.js` : section Néons de l'atelier.
-- La liste des écritures existe aussi dans `tarif.js` (contrôle côté serveur) : à changer aux deux endroits.

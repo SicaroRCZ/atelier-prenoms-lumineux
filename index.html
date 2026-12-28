@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="style.css">
 </head><body>
 <header>
-<h1>Prénéon</h1><div id="lieu"><button data-l="creer">Atelier</button><button data-l="neon">Néons</button><button data-l="ventes">Ventes</button></div>
+<h1>Prénéon</h1><div id="lieu"><button data-l="creer">Atelier</button><button data-l="ventes">Ventes</button></div>
 <button id="open" class="hb" aria-label="Mes créations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Mes créations</span></button><button id="keep" class="hb main" aria-label="Enregistrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.500L6 20V5a1 1 0 0 1 1-1z"/></svg><span>Enregistrer</span></button>
 </header>
 <main>
@@ -151,36 +151,6 @@
 </section>
 <button class="b main" id="next"></button>
 </div></div></main>
-<div id="neons" hidden>
-<div id="nstage"><p id="nwait">Chargement de l'aperçu…</p><p id="ninfo"></p><div class="nvues"><button data-v="front">Devant</button><button data-v="back">Dos</button><button data-v="split" hidden>Morceaux</button><button id="nled">LED</button></div></div>
-<div id="npan">
-<nav class="cats" id="ntabs" aria-label="Étapes du néon"><button data-s="creer">Créer</button><button data-s="support">Support</button><button data-s="fichier">Fichier</button><button data-s="montage">Montage</button><button data-s="prix">Prix</button></nav>
-<p id="nmsg" role="status" hidden></p><button class="b main" id="ngrand" hidden></button>
-<section data-n="creer"><label for="nname"><h2>Quel prénom ?</h2></label><input id="nname" class="grand" maxlength="18" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Écris un prénom">
-<h2>Écriture</h2><p class="note">Chaque lettre est tracée d'une seule ligne : c'est le chemin du tube.</p><div class="cats" id="nfam"></div><div id="nfonts"></div>
-<h2>Lumière</h2><div class="seg" id="nlight"><button data-s="uni">Une couleur</button><button data-s="rgb">Arc-en-ciel</button></div><div class="sw" id="nglow"></div>
-<h2>Plastique du support</h2><div class="sw" id="nbody"></div></section>
-<section data-n="support" hidden><p id="ndim"></p><p class="note" id="nfit"></p>
-<div class="r"><label for="n-height">Hauteur d'une majuscule</label><output id="no-height"></output><input type="range" id="n-height" min="80" max="300" step="5"></div>
-<div class="r"><label for="n-spacing">Espace entre les lettres</label><output id="no-spacing"></output><input type="range" id="n-spacing" min="-5" max="30" step="1"></div>
-<h2>Forme du support</h2><div class="seg" id="nsup"></div>
-<h2>Ma gaine</h2><p class="note">Mesure la tienne avant d'imprimer : largeur, hauteur, puis distance entre deux repères de coupe.</p><label for="ngaine" class="g"><select id="ngaine" aria-label="Modèle de gaine"></select></label>
-<div class="n"><label for="n-gaineL">Largeur (mm)<small>Vue de face, la partie qui s'allume.</small></label><input id="n-gaineL" inputmode="decimal"></div>
-<div class="n"><label for="n-gaineH">Hauteur (mm)<small>De l'arrière jusqu'à la partie lumineuse.</small></label><input id="n-gaineH" inputmode="decimal"></div>
-<div class="n"><label for="n-coupe">Distance entre deux coupes (mm)<small>Souvent 25 en 12 V, 50 en 24 V.</small></label><input id="n-coupe" inputmode="decimal"></div>
-<div class="n"><label for="n-rayon">Rayon de courbe minimum (mm)<small>Plus petit : la gaine plie davantage.</small></label><input id="n-rayon" inputmode="decimal"></div>
-<div class="n"><label for="n-jeu">Jeu dans la rainure (mm)<small>0,2 serre la gaine. Mets 0,4 si elle entre mal.</small></label><input id="n-jeu" inputmode="decimal"></div>
-<button class="b" id="ntest">Imprimer un petit morceau d'essai</button><p class="note" id="ntestmsg" role="status">6 cm de rainure, pour vérifier que ta gaine tient avant le grand support.</p>
-<h2>Au mur</h2><label class="c"><input type="checkbox" id="n-mural">Deux trous d'accroche au dos</label>
-<label for="nbed" class="g"><h2>Ton imprimante</h2><select id="nbed"><option value="330">Bambu Lab A2L, 330 × 320 mm</option><option value="256">Plateau 256 × 256 mm</option><option value="220">Plateau 220 × 220 mm</option><option value="300">Plateau 300 × 300 mm</option><option value="350">Plateau 350 × 350 mm</option></select></label></section>
-<section data-n="fichier" hidden><p id="nsum"></p><button class="b main" id="nbambu" disabled>Télécharger le projet Bambu (.3mf)</button><button class="b" id="nstep" disabled>Télécharger le fichier STEP</button><p class="note" id="nfmsg" role="status"></p>
-<ul><li>Imprime en PLA, le dos contre le plateau, sans supports. C'est déjà réglé dans le projet.</li><li id="ncoupe" hidden>Le support est en plusieurs morceaux : à plat sur une table, emboîte les tenons de haut en bas, avec une goutte de colle. La gaine passe sur la jointure et la renforce.</li><li>Commence par le morceau d'essai de l'étape Support.</li></ul></section>
-<section data-n="montage" hidden><h2>Les morceaux de gaine</h2><p class="note">Vue de face. Coupe chaque morceau sur un repère, puis pose-le au milieu de sa rainure.</p><div id="nplan"></div><ol id="ncoupes"></ol>
-<h2>Les fils, au dos</h2><p class="note">Vue de dos. Les fils passent par les trous et relient les morceaux dans l'ordre.</p><div id="ndos"></div>
-<h2>Ce qu'il te faut</h2><ul id="nmat"></ul><h2>Étape par étape</h2><ol id="netapes"></ol></section>
-<section data-n="prix" hidden><p id="nprix"></p><p id="ngain" class="note"></p><dl id="ncout"></dl><h2>Mes coûts du néon</h2><p class="note">Ce sont des estimations de départ. Mets tes vrais prix. Le filament, la machine et la marge viennent de l'étape Prix de l'atelier.</p>
-<div class="n"><label for="nt-neon">Gaine, le mètre (€)</label><input id="nt-neon" inputmode="decimal"></div><div class="n"><label for="nt-nctrl">Contrôleur et télécommande (€)</label><input id="nt-nctrl" inputmode="decimal"></div><div class="n"><label for="nt-nalim">Alimentation (€)</label><input id="nt-nalim" inputmode="decimal"></div><div class="n"><label for="nt-nmin">Temps de montage (min)</label><input id="nt-nmin" inputmode="numeric"></div></section>
-<button class="b" id="nsuite"></button></div></div>
 <dialog id="lib"><div class="dh"><h2>Mes créations</h2><button class="ic" id="close" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div id="list"></div><div class="two"><button class="b" id="fresh">Nouvelle création</button><button class="b" id="backup">Sauvegarder tout</button><button class="b" id="restore">Restaurer</button></div><input type="file" id="rfile" accept=".json,application/json" hidden><p class="note" id="libmsg" role="status">Tes créations restent dans ce navigateur. Sauvegarde-les dans un fichier pour les garder ou changer d'appareil.</p></dialog>
 <div id="toast" role="status" hidden></div>

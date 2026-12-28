@@ -18,11 +18,9 @@
 <p id="alerte" role="status" hidden></p>
 <div id="pan">
 <section data-p="creer">
-<div class="seg" id="mode"><button data-s="prenom">Prénom</button><button data-s="neon">Néon</button><button data-s="logo">Logo</button></div>
-<div data-m="prenom neon" class="g"><label for="nom"><h1>On allume quel prénom ?</h1></label><input id="nom" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Nathan" enterkeyhint="done"></div>
-<div data-m="neon" class="g"><p class="note">Un tube LED souple dessine ton prénom comme un néon, sur un support imprimé pour toi.</p>
-<h2>L'écriture</h2><div class="rail puces" id="lfam" role="group" aria-label="Catégories d'écriture"></div><div class="rail large tout" id="lignes"></div></div>
-<div data-m="prenom" class="g"><h2>Une ambiance pour commencer</h2><div class="rail large" id="modeles"></div>
+<div class="seg" id="mode"><button data-s="prenom">Un prénom</button><button data-s="logo">Mon logo</button></div>
+<div data-m="prenom" class="g"><label for="nom"><h1>On allume quel prénom ?</h1></label><input id="nom" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Nathan" enterkeyhint="done">
+<h2>Une ambiance pour commencer</h2><div class="rail large" id="modeles"></div>
 <h2>L'écriture</h2><div class="rail puces" id="famille" role="group" aria-label="Catégories d'écriture"></div><div class="rail large" id="polices"></div><button class="lien" data-tout="polices">Voir toute la catégorie</button></div>
 <div data-m="logo" class="g"><h1>On allume ton logo ?</h1><input type="file" id="fichier" accept="image/*" hidden>
 <button id="depot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 9.500 12 4.500l5 5M5 19.500h14"/></svg><b id="depotnom">Importer mon logo</b><span>PNG, SVG, JPG ou une photo prise bien en face</span></button>
@@ -32,27 +30,26 @@
 <h2>La façade</h2><div class="seg" id="facade"><button data-s="blanc">Blanche</button><button data-s="couleur">Couleurs du logo</button></div></div></div>
 </section>
 <section data-p="style">
-<div data-m="prenom logo" class="g"><h2>Ce qui s'allume</h2><div class="rail" id="style"></div><button class="lien" data-tout="style">Voir tous les effets</button>
-<h2>La forme</h2><div class="rail" id="shape"></div></div>
-<div data-m="neon" class="g"><h2>Le support</h2><div class="seg" id="support"></div><p class="note" id="supnote"></p></div>
+<h2>Ce qui s'allume</h2><div class="rail" id="style"></div><button class="lien" data-tout="style">Voir tous les effets</button>
+<h2>La forme</h2><div class="rail" id="shape"></div>
 <h2>La couleur du corps</h2><div class="pastilles" id="bodyc"></div>
-<label class="choix" data-m="prenom logo"><span><b>Cadre lumineux</b>Une ligne de lumière tout autour</span><input type="checkbox" id="frame" role="switch"></label>
+<label class="choix"><span><b>Cadre lumineux</b>Une ligne de lumière tout autour</span><input type="checkbox" id="frame" role="switch"></label>
 <div data-m="prenom" class="g"><h2>Un symbole</h2><div class="rail petit" id="symbol"></div><button class="lien" data-tout="symbol">Voir tous les symboles</button>
 <div class="seg" id="symPos"><button data-s="start">Avant</button><button data-s="end">Après</button><button data-s="both">Deux côtés</button></div></div>
 </section>
 <section data-p="lumiere">
-<h2>La couleur de la lumière</h2><div class="seg" id="light"><button data-s="uni">Unie</button><button data-s="grad" data-m="prenom logo">Dégradé</button><button data-s="rgb">Arc-en-ciel</button></div>
+<h2>La couleur de la lumière</h2><div class="seg" id="light"><button data-s="uni">Unie</button><button data-s="grad">Dégradé</button><button data-s="rgb">Arc-en-ciel</button></div>
 <div class="pastilles" id="glowc"></div><p class="note" id="teintee" hidden>Ton logo garde ses propres couleurs : la lumière les teinte seulement. Le blanc les montre le mieux. Pour une lumière bien colorée, choisis une façade blanche dans « Créer ».</p><div class="g" id="deux"><h3>Deuxième couleur</h3><div class="pastilles" id="glow2"></div></div>
-<div data-m="prenom logo" class="g"><h2>Le mouvement</h2><div class="rail puces" id="anim"></div></div><p class="note" data-m="neon">Tu peux changer de couleur ensuite, avec la télécommande.</p>
+<h2>Le mouvement</h2><div class="rail puces" id="anim"></div>
 </section>
 <section data-p="taille">
 <h2>La taille, en vrai</h2><svg id="echelle" role="img"></svg><div class="seg" id="tailles"></div>
 <label for="height" class="mesure"><span>Hauteur du dessin</span><output id="cm"></output></label><input type="range" id="height" min="40" max="150" step="5"><p class="note" id="reel"></p>
 <h2>Les options</h2>
-<label class="choix" data-m="prenom logo"><span><b>Bouton au dos</b>Allumer, éteindre et changer d'effet</span><em id="p-btn"></em><input type="checkbox" id="btn" role="switch"></label>
-<label class="choix" data-m="prenom logo"><span><b>Réglages au téléphone</b>Couleurs et effets sur le Wi-Fi de l'enseigne</span><em id="p-wifi"></em><input type="checkbox" id="ledWifi" role="switch"></label>
+<label class="choix"><span><b>Bouton au dos</b>Allumer, éteindre et changer d'effet</span><em id="p-btn"></em><input type="checkbox" id="btn" role="switch"></label>
+<label class="choix"><span><b>Réglages au téléphone</b>Couleurs et effets sur le Wi-Fi de l'enseigne</span><em id="p-wifi"></em><input type="checkbox" id="ledWifi" role="switch"></label>
 <div class="choix"><span id="l-qte"><b>Quantité</b>Le même modèle</span><div class="pas" role="group" aria-labelledby="l-qte"><button id="moins" aria-label="Une de moins">−</button><output id="qte">1</output><button id="plus" aria-label="Une de plus">+</button></div></div>
-<h2>Dans la boîte</h2><ul class="note"><li>Ton enseigne assemblée et testée</li><li id="alim"></li><li id="delai"></li></ul>
+<h2>Dans la boîte</h2><ul class="note"><li>Ton enseigne assemblée et testée</li><li>Son alimentation USB et son câble</li><li id="delai"></li></ul>
 </section>
 <button id="suite"></button>
 <footer><a href="conditions.html">Conditions, mentions légales et confidentialité</a></footer>
