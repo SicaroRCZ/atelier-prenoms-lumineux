@@ -756,6 +756,6 @@ const Enseigne = (() => {
     }
     return { ok: put.every(q => q.B.ok), text: step(name, put) };
   }
-  return { design, mesh, exportStep, pieces, SYMBOLS: Object.keys(SYMBOLS), symbol: k => SYMBOLS[k](), LUMIERES: Object.keys(LUMIERES), FORMES: Object.keys(FORMES).filter(k => k !== 'bulle0') };
+  return { outils: { S, C, toC, area, offset, union, diff, inter: (x, y) => bool('ctIntersection', x, y), outers, bounds, loops, circle, polyline, build, close, rowHits }, design, mesh, exportStep, pieces, SYMBOLS: Object.keys(SYMBOLS), symbol: k => SYMBOLS[k](), LUMIERES: Object.keys(LUMIERES), FORMES: Object.keys(FORMES).filter(k => k !== 'bulle0') };
 })();
 if (typeof module !== 'undefined') module.exports = Enseigne;

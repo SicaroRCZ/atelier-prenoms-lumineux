@@ -4,6 +4,8 @@ export const REGLAGES = {
   ouverte: false,
   base: 33, lettre: 1, surface: 3.4,          // € par pièce, par lettre, et par lettre de 10 cm de haut
   logo: 5, couleurs: 6, plaque: 3,            // logo importé, façade en couleurs, corps en forme de plaque
+  neon: 45, neonm: 30,                        // néon : prix de départ, et par mètre de tube estimé
+  neonL: 6, neonH: 12, neonC: 25,             // ta gaine : largeur, hauteur, distance entre deux coupes (mm)
   bouton: 4, wifi: 5,                         // options
   port: { BE: 6.9, FR: 12, LU: 12, NL: 12 }, retrait: true, gratuit: 0, // livraison ; gratuit : à partir de (0 = jamais)
   delai: '7 à 14 jours', rayon: '',
@@ -25,10 +27,17 @@ export function dimImage(src) {
 
 const COUL = /^#[0-9a-f]{6}$/i, MOT = /^[a-z0-9-]{0,40}$/;
 const MOTS = ['font', 'style', 'shape', 'symbol', 'decor', 'anim'], NOMBRES = { height: [40, 150], spacing: [-10, 30], bold: [-1, 3], glow: [2.5, 9], smooth: [.5, 4], arc: [-120, 120], wave: [0, 25], slant: [-20, 25], bulge: [-40, 70], taper: [-45, 45], rise: [-15, 15], bounce: [0, 70], nb: [0, 8], flou: [1, 200] };
+const NEONS = 'pacifico dancing-script grand-hotel cookie satisfy damion marck-script sofia leckerli-one sacramento playwrite-be-vlg comfortaa quicksand nunito kodchasan delius caveat patrick-hand architects-daughter handlee bad-script mynerve poiret-one josefin-sans raleway megrim'.split(' ');
 // ne garde que ce qui est connu et raisonnable ; rend { ok, design } ou { ok: false, erreur }
 export function nettoie(d) {
-  const non = erreur => ({ ok: false, erreur }), e = d?.s; if (!e || typeof e !== 'object' || !['prenom', 'logo'].includes(d.mode)) return non('Création illisible.');
+  const non = erreur => ({ ok: false, erreur }), e = d?.s; if (!e || typeof e !== 'object' || !['prenom', 'logo', 'neon'].includes(d.mode)) return non('Création illisible.');
   const s = {}, logo = d.mode === 'logo';
+  if (d.mode === 'neon') {
+    const v = Number(e.height); if (!NEONS.includes(e.font)) return non('Écriture inconnue.'); if (!COUL.test(e.glowc) || !COUL.test(e.bodyc)) return non('Couleur refusée.');
+    s.name = String(e.name ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().replace(/\s+/g, ' '); const n = [...s.name].length; if (!n) return non('Écris un prénom.'); if (n > 14) return non('14 caractères au maximum.');
+    Object.assign(s, { font: e.font, height: borne(Math.round(Number.isFinite(v) ? v : 130), 80, 250), support: ['contour', 'plaque', 'pilule'].includes(e.support) ? e.support : 'contour', light: e.light === 'rgb' ? 'rgb' : 'uni', glowc: e.glowc.toLowerCase(), bodyc: e.bodyc.toLowerCase() });
+    return { ok: true, design: { mode: 'neon', qty: borne(Math.round(Number(d.qty)) || 1, 1, 20), s } };
+  }
   for (const k of MOTS) if (e[k] !== undefined) { if (typeof e[k] !== 'string' || !MOT.test(e[k])) return non(`Réglage refusé : ${k}.`); s[k] = e[k]; }
   for (const k of ['glowc', 'glow2', 'bodyc']) if (e[k] !== undefined) { if (!COUL.test(e[k])) return non('Couleur refusée.'); s[k] = e[k].toLowerCase(); }
   for (const k in NOMBRES) if (e[k] !== undefined) { const v = Number(e[k]); if (!Number.isFinite(v)) return non(`Réglage refusé : ${k}.`); s[k] = borne(v, ...NOMBRES[k]); }
@@ -51,6 +60,9 @@ export const reglages = r => ({ ...REGLAGES, ...r, port: { ...REGLAGES.port, ...
 
 // prix d'une création déjà nettoyée
 export function prix({ mode, qty = 1, s }, R) {
+  if (mode === 'neon') { // environ 2 mm de tube par lettre et par mm de hauteur
+    const n = Math.max(2, [...String(s.name).replace(/\s/g, '')].length), unite = Math.ceil((R.neon + R.neonm * n * s.height * .00205 + (s.support !== 'contour' ? R.plaque : 0)) * 2 - 1e-6) / 2; return { lignes: [['Néon', unite]], unite, qty, total: c2(unite * qty) };
+  }
   const logo = mode === 'logo', t = logo ? dimImage(s.src) : null, n = logo ? Math.max(2, (t ? t.w / t.h : 1) / .6) : Math.max(2, [...String(s.name).replace(/\s/g, '')].length + (s.symbol ? s.symPos === 'both' ? 2 : 1 : 0));
   const lignes = [[logo ? 'Logo lumineux' : 'Prénom lumineux', Math.ceil((R.base + R.lettre * n + R.surface * n * s.height * s.height / 1e4 + (logo ? R.logo : 0) + (s.shape && s.shape !== 'silhouette' ? R.plaque : 0)) * 2 - 1e-6) / 2]];
   if (logo && s.facade === 'couleur') lignes.push(['Façade en couleurs', R.couleurs]);

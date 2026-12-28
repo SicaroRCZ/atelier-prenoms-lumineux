@@ -1,5 +1,6 @@
 // Ce que rapporte une commande de la boutique. Sert à l'onglet Ventes de l'atelier et à la page Commandes.
 import { nettoie } from './tarif.js';
+import { etatNeon, dessinNeon } from './neons.js';
 import { lisLogo, artDe, etat, dessin } from './logo.js';
 import { calcul, TARIFS } from './prix.js';
 import { calculateur } from './moteur.js';
@@ -9,8 +10,8 @@ let calcule = null, file = Promise.resolve(), mesures = lire(); // un calcul à 
 // matière, surface et découpe d'une commande : calculées une fois, puis gardées
 export const connue = id => mesures[id];
 export const mesure = (id, charge) => file = file.catch(() => { }).then(async () => {
-  if (mesures[id]) return mesures[id]; const q = nettoie(await charge(id)); if (!q.ok) throw Error('Création illisible'); const d = q.design, s = etat(d); let a = null; if (d.mode === 'logo') a = artDe(s, await lisLogo(s));
-  calcule ||= calculateur(); const r = await calcule({ ...dessin(d.mode, s, a), type: 'mesure' }); if (!r.ok) throw Error('Création à ajuster'); mesures = { ...lire(), [id]: r.m }; const k = Object.keys(mesures); for (const x of k.slice(0, Math.max(0, k.length - 1000))) delete mesures[x]; try { localStorage.setItem('ventes-mesures', JSON.stringify(mesures)); } catch { /* plus de place : sera recalculé */ } return r.m;
+  if (mesures[id]) return mesures[id]; const q = nettoie(await charge(id)); if (!q.ok) throw Error('Création illisible'); const d = q.design, neon = d.mode === 'neon', s = neon ? etatNeon(d) : etat(d); let a = null; if (d.mode === 'logo') a = artDe(s, await lisLogo(s));
+  calcule ||= calculateur(); const r = await calcule({ ...(neon ? dessinNeon(s) : dessin(d.mode, s, a)), type: 'mesure' }); if (!r.ok) throw Error('Création à ajuster'); mesures = { ...lire(), [id]: r.m }; const k = Object.keys(mesures); for (const x of k.slice(0, Math.max(0, k.length - 1000))) delete mesures[x]; try { localStorage.setItem('ventes-mesures', JSON.stringify(mesures)); } catch { /* plus de place : sera recalculé */ } return r.m;
 });
 // c : commande, m : ses mesures, P : tes tarifs de l'étape Prix. La livraison payée par le client est mise de côté pour le transporteur.
 export function benefice(c, m, P) {

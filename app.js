@@ -4,6 +4,7 @@ import V2D from './vignettes.js';
 import { demande } from './moteur.js';
 import { C as Boutique, demo, STATUTS } from './compte.js';
 import { PAYEES, benefice, connue, mesure } from './ventes.js';
+import * as Neons from './neon-atelier.js';
 import { apercu } from './vue3d.js';
 import { CARTES, EFFETS, FAMILLES, PALETTES, AMBIANCES, config, gabarit, applique, lis, verifie, images, allure, schema, materiel } from './led.js';
 
@@ -42,7 +43,7 @@ const COUTS = [
 ];
 function build() {
   $('steps').innerHTML = STEPS.filter(x => x[0] !== 'ventes').map(([k, l, p]) => `<button data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</button>`).join('');
-  $('lieu').hidden = !!window.claude; $('lieu').onclick = e => { const b = e.target.closest('button'); if (b) va(b.dataset.l === 'ventes' ? 'ventes' : pas); };
+  $('lieu').querySelector('[data-l=ventes]').hidden = !!window.claude; $('lieu').onclick = e => { const b = e.target.closest('button'); if (b) b.dataset.l === 'neon' ? neons(true) : va(b.dataset.l === 'ventes' ? 'ventes' : pas); };
   $('steps').onclick = e => { const b = e.target.closest('button'); if (b) va(b.dataset.k); };
   $('next').onclick = () => va(STEPS[(STEPS.findIndex(x => x[0] === step) + 1) % STEPS.length][0]);
   for (const k in SLIDERS) $('r-' + k).innerHTML = SLIDERS[k].map(row).join('');
@@ -116,9 +117,9 @@ function build() {
   $('keep').onclick = garde; $('open').onclick = () => { liste(); $('lib').showModal(); }; $('close').onclick = () => $('lib').close(); $('lib').onclick = e => { if (e.target === $('lib')) $('lib').close(); };
   $('list').onclick = e => { const b = e.target.closest('button'); if (b) action(b); };
   clic('vper', v => { periode = v; peinsVentes(); }); if (!window.claude) { setInterval(() => { if (!document.hidden && step === 'ventes') ventes(); }, 60000); addEventListener('visibilitychange', () => { if (!document.hidden) ventes(); }); if (step !== 'ventes') ventes(); }
-  $('fresh').onclick = () => { cur[mode] = ''; const bed = s.bed; Object.assign(s, mode === 'logo' ? LOGO : DEF, { bed, roles: {}, name: mode === 'logo' ? 'Logo' : '' }); if (mode === 'logo') openLogo('', ''); $('lib').close(); va('creer'); tout(); if (mode === 'prenom') $('name').focus(); };
+  $('fresh').onclick = () => { if (auNeon) { $('lib').close(); return Neons.neuf(); } cur[mode] = ''; const bed = s.bed; Object.assign(s, mode === 'logo' ? LOGO : DEF, { bed, roles: {}, name: mode === 'logo' ? 'Logo' : '' }); if (mode === 'logo') openLogo('', ''); $('lib').close(); va('creer'); tout(); if (mode === 'prenom') $('name').focus(); };
   $('backup').onclick = () => enregistre('mes_creations.json', JSON.stringify({ v: 1, projets: lire('enseigne-projets', []), tarifs: P }), m => $('libmsg').textContent = m);
-  $('restore').onclick = () => $('rfile').click(); $('rfile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.projets)) throw 0; const l = lire('enseigne-projets', []), ok = d.projets.filter(p => p && p.id && p.s && ['prenom', 'logo'].includes(p.mode)); if (!ecrire('enseigne-projets', [...ok, ...l.filter(p => !ok.some(q => q.id === p.id))])) throw 1; for (const k in TARIFS) if (typeof d.tarifs?.[k] === typeof TARIFS[k]) P[k] = d.tarifs[k]; tarifs(); liste(); $('libmsg').textContent = `${ok.length} création${ok.length > 1 ? 's' : ''} restaurée${ok.length > 1 ? 's' : ''}.`; } catch (x) { $('libmsg').textContent = x === 1 ? 'Plus assez de place dans ce navigateur. Supprime quelques créations.' : 'Ce fichier n\'est pas une sauvegarde de l\'atelier.'; } };
+  $('restore').onclick = () => $('rfile').click(); $('rfile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.projets)) throw 0; const l = lire('enseigne-projets', []), ok = d.projets.filter(p => p && p.id && p.s && ['prenom', 'logo', 'neon'].includes(p.mode)); if (!ecrire('enseigne-projets', [...ok, ...l.filter(p => !ok.some(q => q.id === p.id))])) throw 1; for (const k in TARIFS) if (typeof d.tarifs?.[k] === typeof TARIFS[k]) P[k] = d.tarifs[k]; tarifs(); liste(); $('libmsg').textContent = `${ok.length} création${ok.length > 1 ? 's' : ''} restaurée${ok.length > 1 ? 's' : ''}.`; } catch (x) { $('libmsg').textContent = x === 1 ? 'Plus assez de place dans ce navigateur. Supprime quelques créations.' : 'Ce fichier n\'est pas une sauvegarde de l\'atelier.'; } };
 }
 function hasard() {
   const un = a => a[Math.floor(Math.random() * a.length)], si = (p, v, z) => Math.random() < p ? v() : z, cle = l => l.map(x => x[0]).filter(Boolean);
@@ -127,7 +128,9 @@ function hasard() {
   const f = si(.5, () => un(SLIDERS.forme), null); if (f) m[f[0]] = Math.round((f[2] + Math.random() * (f[3] - f[2])) * .6 / f[4]) * f[4]; return m;
 }
 let pas = 'creer'; // dernière étape ouverte dans l'atelier
-function va(k) { step = k; if (k !== 'ventes') pas = k; press($('lieu'), b => (b.dataset.l === 'ventes') === (k === 'ventes')); $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = k === 'code' || k === 'ventes'; document.body.classList.toggle('ventes', k === 'ventes'); if (k === 'ventes') ventes(); if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][0] === 'code' ? 'code LED' : STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); led(); if (mode === 'logo' && k === 'creer') zones(); }
+let auNeon = false; function neons(oui, s) { // la section Néons remplace l'atelier à l'écran
+  auNeon = oui; $('neons').hidden = !oui; document.querySelector('main').hidden = oui; if (oui) { document.body.classList.remove('ventes'); press($('lieu'), b => b.dataset.l === 'neon'); Neons.ouvre({ P, toast, enregistre, garde: () => ecrire('enseigne-tarifs', P) }, s); } ecrire('enseigne-lieu', oui ? '"neon"' : '""'); }
+function va(k) { if (auNeon) neons(false); step = k; if (k !== 'ventes') pas = k; press($('lieu'), b => b.dataset.l === (k === 'ventes' ? 'ventes' : 'creer')); $$('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $$('#steps button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const i = STEPS.findIndex(x => x[0] === k); $('next').hidden = k === 'code' || k === 'ventes'; document.body.classList.toggle('ventes', k === 'ventes'); if (k === 'ventes') ventes(); if (STEPS[i + 1]) $('next').textContent = `Suivant : ${STEPS[i + 1][0] === 'code' ? 'code LED' : STEPS[i + 1][1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); save(); led(); if (mode === 'logo' && k === 'creer') zones(); }
 function change(m) { if (m === mode) return; note(true); save(); mode = m; s = st[m]; view = 'front'; V?.go(view); if (m === 'logo') zones(); fleches(); tout(); }
 
 // --- polices : une famille se charge quand on l'ouvre ---
@@ -427,14 +430,16 @@ function peintBande(t) {
 
 // --- mes créations ---
 function garde() {
+  if (auNeon) { const p = Neons.projet(); if (!p) return toast('Termine d\'abord ton néon : l\'aperçu doit s\'afficher.'); const l = lire('enseigne-projets', []), i = l.findIndex(x => x.id === p.id); if (i >= 0) l.splice(i, 1); l.unshift(p); return toast(ecrire('enseigne-projets', l) ? i >= 0 ? 'Création mise à jour.' : 'Création enregistrée.' : 'Plus assez de place dans ce navigateur. Supprime quelques créations.'); }
   if (!D) return toast('Termine d\'abord ta création : l\'aperçu doit s\'afficher.'); const l = lire('enseigne-projets', []), id = cur[mode] && l.some(p => p.id === cur[mode]) ? cur[mode] : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), i = l.findIndex(p => p.id === id);
   const p = { id, mode, nom: s.name.trim() || 'Logo', date: Date.now(), prix: C && !C.erreur ? C.ttc : 0, taille: `${Math.round(D.width)} × ${Math.round(D.height)} mm`, vue: V?.photo() || '', s: photo() }; if (i >= 0) l.splice(i, 1); l.unshift(p);
   if (!ecrire('enseigne-projets', l)) return toast('Plus assez de place dans ce navigateur. Supprime quelques créations.'); cur[mode] = id; save(); toast(i >= 0 ? 'Création mise à jour.' : 'Création enregistrée.');
 }
-function liste() { const l = lire('enseigne-projets', []); $('list').innerHTML = l.map(p => `<article><img alt="" src="${/^data:image\/jpeg;base64,[\w+/=]+$/.test(p.vue) ? p.vue : 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}"><div><b>${esc(p.nom)}</b><span class="note">${p.mode === 'logo' ? 'Logo, ' : ''}${esc(p.taille)}${+p.prix ? `, ${eur(+p.prix)}` : ''}</span><div class="two"><button class="b main" data-a="ouvre" data-i="${esc(p.id)}">Ouvrir</button><button class="b" data-a="copie" data-i="${esc(p.id)}">Copier</button><button class="b" data-a="jette" data-i="${esc(p.id)}">Effacer</button></div></div></article>`).join('') || '<p>Rien ici pour l\'instant. Touche « Enregistrer » pour garder une création et la retrouver plus tard.</p>'; $('backup').disabled = !l.length; }
+function liste() { const l = lire('enseigne-projets', []); $('list').innerHTML = l.map(p => `<article><img alt="" src="${/^data:image\/jpeg;base64,[\w+/=]+$/.test(p.vue) ? p.vue : 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}"><div><b>${esc(p.nom)}</b><span class="note">${p.mode === 'logo' ? 'Logo, ' : p.mode === 'neon' ? 'Néon, ' : ''}${esc(p.taille)}${+p.prix ? `, ${eur(+p.prix)}` : ''}</span><div class="two"><button class="b main" data-a="ouvre" data-i="${esc(p.id)}">Ouvrir</button><button class="b" data-a="copie" data-i="${esc(p.id)}">Copier</button><button class="b" data-a="jette" data-i="${esc(p.id)}">Effacer</button></div></div></article>`).join('') || '<p>Rien ici pour l\'instant. Touche « Enregistrer » pour garder une création et la retrouver plus tard.</p>'; $('backup').disabled = !l.length; }
 function action(b) {
   const l = lire('enseigne-projets', []), i = l.findIndex(p => p.id === b.dataset.i), p = l[i]; if (!p) return;
-  if (b.dataset.a === 'ouvre') { if (mode !== p.mode) change(p.mode); note(true); const bed = s.bed; Object.assign(s, p.mode === 'logo' ? LOGO : DEF, p.s, { bed, roles: { ...p.s.roles } }); cur[mode] = p.id; if (mode === 'prenom') { if (!catOf(s.font)) s.font = DEF.font; cat = catOf(s.font); polices(); } else openLogo(s.src, s.name); $('lib').close(); tout(); toast(`${p.nom} est ouvert.`); }
+  if (b.dataset.a === 'ouvre' && p.mode === 'neon') { $('lib').close(); neons(true, { ...p.s, id: p.id }); toast(`${p.nom} est ouvert.`); }
+  else if (b.dataset.a === 'ouvre') { if (auNeon) va(pas); if (mode !== p.mode) change(p.mode); note(true); const bed = s.bed; Object.assign(s, p.mode === 'logo' ? LOGO : DEF, p.s, { bed, roles: { ...p.s.roles } }); cur[mode] = p.id; if (mode === 'prenom') { if (!catOf(s.font)) s.font = DEF.font; cat = catOf(s.font); polices(); } else openLogo(s.src, s.name); $('lib').close(); tout(); toast(`${p.nom} est ouvert.`); }
   else if (b.dataset.a === 'copie') { l.splice(i, 0, { ...p, id: Date.now().toString(36) + 'c', nom: `${p.nom} (copie)`.slice(0, 60), date: Date.now() }); ecrire('enseigne-projets', l) ? liste() : $('libmsg').textContent = 'Plus assez de place dans ce navigateur.'; }
   else if (b.textContent !== 'Sûr ?') { b.textContent = 'Sûr ?'; setTimeout(() => { if (b.isConnected) b.textContent = 'Effacer'; }, 3000); }
   else { l.splice(i, 1); ecrire('enseigne-projets', l); if (cur[p.mode] === p.id) cur[p.mode] = ''; liste(); }
@@ -465,8 +470,8 @@ function start(h) {
   if (!localStorageVu()) for (const k in st) st[k].bed = 330; // ancienne version : passe au plateau de l'A2L
   if (h?.prenom) { Object.assign(st.prenom, h.prenom); Object.assign(st.logo, h.logo); Object.assign(P, h.P); Object.assign(e, h.e); }
   mode = e.mode === 'logo' ? 'logo' : 'prenom'; Object.assign(cur, e.cur); if (STEPS.some(x => x[0] === e.step)) step = e.step; s = st[mode]; if (!catOf(st.prenom.font)) st.prenom.font = DEF.font; cat = catOf(st.prenom.font);
-  const o = lire('enseigne-ouvre', null); if (o?.s && st[o.mode]) { try { localStorage.removeItem('enseigne-ouvre'); } catch { /* lecture seule */ } mode = o.mode; s = st[mode]; Object.assign(s, mode === 'logo' ? LOGO : DEF, o.s, { roles: { ...o.s.roles } }); cur[mode] = ''; step = 'fichiers'; if (!catOf(st.prenom.font)) st.prenom.font = DEF.font; cat = catOf(st.prenom.font); setTimeout(() => toast(`Commande ${o.nom} ouverte.`), 600); }
-  build(); polices(); va(step); tarifs(); marks(); tout(); note(true); openLogo(st.logo.src, st.logo.name);
+  const o = lire('enseigne-ouvre', null); let vers = lire('enseigne-lieu', '') === 'neon' ? {} : null; if (o?.s && o.mode === 'neon') { try { localStorage.removeItem('enseigne-ouvre'); } catch { /* lecture seule */ } vers = { s: { ...o.s, etape: 'fichier', id: '' } }; setTimeout(() => toast(`Commande ${o.nom} ouverte.`), 600); } if (o?.s && st[o.mode]) { try { localStorage.removeItem('enseigne-ouvre'); } catch { /* lecture seule */ } mode = o.mode; s = st[mode]; Object.assign(s, mode === 'logo' ? LOGO : DEF, o.s, { roles: { ...o.s.roles } }); cur[mode] = ''; step = 'fichiers'; if (!catOf(st.prenom.font)) st.prenom.font = DEF.font; cat = catOf(st.prenom.font); setTimeout(() => toast(`Commande ${o.nom} ouverte.`), 600); }
+  build(); polices(); va(step); tarifs(); marks(); tout(); note(true); openLogo(st.logo.src, st.logo.name); if (vers) neons(true, vers.s);
   apercu($('stage'), () => ({ s, on, vue: view, bob: bobVue }), m => $('wait').textContent = m).then(v => { V = v; if (v) { $('wait').remove(); v.set(D); led(); } });
 }
 function localStorageVu() { try { const v = localStorage.getItem('enseigne-v'); localStorage.setItem('enseigne-v', '2'); return v; } catch { return '2'; } }
