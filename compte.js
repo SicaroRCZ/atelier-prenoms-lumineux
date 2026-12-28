@@ -6,14 +6,14 @@ const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const oups = t => Object.assign(Error(t), { clair: true });
 
 // --- Supabase ---
-const MSG = { invalid_credentials: 'E-mail ou mot de passe incorrect.', email_not_confirmed: 'Confirme d\'abord ton adresse avec le lien reçu par e-mail.', user_already_exists: 'Un compte existe déjà avec cet e-mail. Connecte-toi.', email_exists: 'Un compte existe déjà avec cet e-mail. Connecte-toi.', weak_password: 'Choisis un mot de passe plus solide, 8 caractères au minimum.', same_password: 'Choisis un mot de passe différent de l\'ancien.', over_email_send_rate_limit: 'Trop d\'e-mails envoyés. Réessaie dans quelques minutes.', over_request_rate_limit: 'Trop d\'essais. Patiente une minute.', email_address_invalid: 'Cette adresse e-mail n\'est pas valable.', signup_disabled: 'Les inscriptions sont fermées pour le moment.' };
+const MSG = { invalid_credentials: 'E-mail ou mot de passe incorrect.', email_not_confirmed: 'Confirme d\'abord ton adresse avec le code reçu par e-mail.', otp_expired: 'Ce code est faux ou n\'est plus valable.', user_already_exists: 'Un compte existe déjà avec cet e-mail. Connecte-toi.', email_exists: 'Un compte existe déjà avec cet e-mail. Connecte-toi.', weak_password: 'Choisis un mot de passe plus solide, 8 caractères au minimum.', same_password: 'Choisis un mot de passe différent de l\'ancien.', over_email_send_rate_limit: 'Trop d\'e-mails envoyés. Réessaie dans quelques minutes.', over_request_rate_limit: 'Trop d\'essais. Patiente une minute.', email_address_invalid: 'Cette adresse e-mail n\'est pas valable.', signup_disabled: 'Les inscriptions sont fermées pour le moment.' };
 let ses = demo ? null : lire('boutique-session', null), renouv = null;
 const garde = j => { ses = j?.access_token ? { a: j.access_token, r: j.refresh_token, fin: Date.now() + (j.expires_in || 3600) * 1000, u: j.user ? { id: j.user.id, email: j.user.email, nom: j.user.user_metadata?.nom || '' } : ses?.u } : null; ecrire('boutique-session', ses); return ses; };
 async function appel(chemin, { corps, methode, libre, tete } = {}) {
   let r; if (!libre) await frais();
   try { r = await fetch(CONF.url + chemin, { method: methode || (corps ? 'POST' : 'GET'), headers: { apikey: CONF.cle, ...(ses && !libre ? { authorization: `Bearer ${ses.a}` } : {}), ...(corps ? { 'content-type': 'application/json' } : {}), ...tete }, body: corps && JSON.stringify(corps) }); } catch { throw oups('Pas de connexion. Vérifie ton réseau et réessaie.'); }
   const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch { /* réponse vide */ }
-  if (!r.ok) { if (r.status === 401 && !libre) garde(null); throw Object.assign(oups(MSG[j?.error_code] || j?.erreur || 'Ça n\'a pas marché. Réessaie dans un instant.'), { reglages: j?.reglages, code: r.status }); } return j;
+  if (!r.ok) { if (r.status === 401 && !libre) garde(null); throw Object.assign(oups(MSG[j?.error_code] || j?.erreur || 'Ça n\'a pas marché. Réessaie dans un instant.'), { reglages: j?.reglages, code: r.status, motif: j?.error_code }); } return j;
 }
 async function frais() { if (!ses || ses.fin - Date.now() > 60000) return; renouv ||= (async () => { try { const r = await fetch(`${CONF.url}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: CONF.cle, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: ses.r }) }); if (r.ok) garde(await r.json()); else if (r.status < 500) garde(null); } finally { renouv = null; } })(); await renouv; }
 const retour = () => encodeURIComponent(new URL('boutique.html', location.href).href), vrai = {
@@ -23,6 +23,8 @@ const retour = () => encodeURIComponent(new URL('boutique.html', location.href).
   },
   qui: () => ses?.u || null,
   async inscris({ nom, email, mdp }) { const j = await appel(`/auth/v1/signup?redirect_to=${retour()}`, { libre: true, corps: { email, password: mdp, data: { nom } } }); if (j.access_token) { garde(j); return 'ok'; } return 'mail'; },
+  async valide(email, code) { garde(await appel('/auth/v1/verify', { libre: true, corps: { type: 'signup', email, token: code } })); if (!ses) throw oups(MSG.otp_expired); },
+  renvoie: email => appel('/auth/v1/resend', { libre: true, corps: { type: 'signup', email } }),
   async connecte({ email, mdp }) { garde(await appel('/auth/v1/token?grant_type=password', { libre: true, corps: { email, password: mdp } })); },
   async quitte() { try { await appel('/auth/v1/logout', { methode: 'POST' }); } catch { /* déjà fermé */ } garde(null); },
   oublie: email => appel(`/auth/v1/recover?redirect_to=${retour()}`, { libre: true, corps: { email } }),
@@ -54,10 +56,12 @@ const retour = () => encodeURIComponent(new URL('boutique.html', location.href).
 const D = () => { const d = { u: null, l: [], n: 1001, c: {}, ...lire('boutique-demo', {}) }; if (d.u && !d.c[d.u.email]) d.u = null; return d; }, G = d => { if (!ecrire('boutique-demo', d)) throw oups('Plus de place dans ce navigateur pour la démonstration.'); };
 // empreinte lente et salée : le mot de passe lui-même n'est jamais écrit
 async function empreinte(mdp, sel = [...crypto.getRandomValues(new Uint8Array(16))]) { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(mdp), 'PBKDF2', false, ['deriveBits']), b = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(sel), iterations: 210000 }, k, 256); return { sel, cle: btoa(String.fromCharCode(...new Uint8Array(b))) }; }
+const hasard6 = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
 const faux = {
   async depart() { }, qui: () => D().u,
-  async inscris({ nom, email, mdp }) { const d = D(), k = email.toLowerCase(); if (d.c[k]) throw oups(MSG.user_already_exists); d.c[k] = { nom, adr: [], ...await empreinte(mdp) }; d.u = { id: 'demo', email: k, nom }; G(d); return 'ok'; },
-  async connecte({ email, mdp }) { const d = D(), k = email.toLowerCase(); if (!d.c[k] || (await empreinte(mdp, d.c[k].sel)).cle !== d.c[k].cle) throw oups(MSG.invalid_credentials); d.u = { id: 'demo', email: k, nom: d.c[k].nom }; G(d); }, async quitte() { G({ ...D(), u: null }); }, async oublie() { }, async change() { },
+  async inscris({ nom, email, mdp }) { const d = D(), k = email.toLowerCase(); if (d.c[k] && !d.c[k].attend) throw oups(MSG.user_already_exists); d.c[k] = { nom, adr: [], ...await empreinte(mdp), attend: hasard6() }; G(d); return 'mail'; },
+  async valide(email, code) { const d = D(), k = email.toLowerCase(), c = d.c[k]; if (!c || c.attend !== code) throw oups(MSG.otp_expired); delete c.attend; d.u = { id: 'demo', email: k, nom: c.nom }; G(d); }, async renvoie(email) { const d = D(), c = d.c[email.toLowerCase()]; if (c) c.attend = hasard6(); G(d); }, codeDemo: email => D().c[email.toLowerCase()]?.attend || '',
+  async connecte({ email, mdp }) { const d = D(), k = email.toLowerCase(); if (!d.c[k] || (await empreinte(mdp, d.c[k].sel)).cle !== d.c[k].cle) throw oups(MSG.invalid_credentials); if (d.c[k].attend) throw Object.assign(oups(MSG.email_not_confirmed), { motif: 'email_not_confirmed' }); d.u = { id: 'demo', email: k, nom: d.c[k].nom }; G(d); }, async quitte() { G({ ...D(), u: null }); }, async oublie() { }, async change() { },
   async verifie(mdp) { const d = D(), c = d.c[d.u.email]; if ((await empreinte(mdp, c.sel)).cle !== c.cle) throw oups('Mot de passe actuel incorrect.'); return d; },
   async changeMdp(ancien, neuf) { const d = await this.verifie(ancien); Object.assign(d.c[d.u.email], await empreinte(neuf)); G(d); }, async changeNom(nom) { const d = D(); d.u.nom = d.c[d.u.email].nom = nom; G(d); },
   async changeEmail(email, mdp) { const d = await this.verifie(mdp), a = d.u.email, k = email.toLowerCase(); if (k === a) return; if (d.c[k]) throw oups('Cette adresse e-mail est déjà utilisée.'); d.c[k] = d.c[a]; delete d.c[a]; d.u.email = k; for (const x of d.l) if (x.email === a) x.email = k; G(d); },
