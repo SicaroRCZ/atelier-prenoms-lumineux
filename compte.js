@@ -46,9 +46,10 @@ const retour = () => encodeURIComponent(new URL('boutique.html', location.href).
   mesCommandes: () => ses ? appel(`/rest/v1/commandes?user_id=eq.${ses.u.id}&select=id,numero,cree,statut,contact,vue,detail,port_centimes,total_centimes,suivi,nom:design->s->>name,mode:design->>mode,wifi:design->s->ledWifi,code:design->s->>ledCode&order=cree.desc&limit=50`) : Promise.resolve([]),
   // vendeur
   async admin() { return !!ses && (await appel('/rest/v1/admins?select=user_id')).length > 0; },
-  toutes: () => appel('/rest/v1/commandes?select=id,numero,cree,paye,statut,email,contact,vue,detail,port_centimes,total_centimes,suivi,paiement,nom:design->s->>name,mode:design->>mode&order=cree.desc&limit=300'),
+  toutes: () => appel('/rest/v1/commandes?select=id,numero,cree,paye,statut,email,contact,vue,detail,port_centimes,total_centimes,suivi,paiement,courriel,avis,expedie,nom:design->s->>name,mode:design->>mode&order=cree.desc&limit=300'),
   async design(id) { return (await appel(`/rest/v1/commandes?id=eq.${id}&select=design`))[0]?.design; },
   async suis(id, o) { const l = await appel(`/rest/v1/commandes?id=eq.${id}`, { methode: 'PATCH', corps: o, tete: { prefer: 'return=representation' } }); if (!l?.length) throw oups('Cette commande n\'a pas pu être modifiée.'); },
+  avertis: (id, encore) => appel('/functions/v1/expedition', { corps: { id, encore: !!encore } }),
   async regle(data) { const l = await appel('/rest/v1/reglages?id=eq.1', { methode: 'PATCH', corps: { data }, tete: { prefer: 'return=representation' } }); if (!l?.length) throw oups('Ce compte ne peut pas changer les réglages.'); }
 };
 
@@ -73,7 +74,7 @@ const faux = {
   async commande(m) { const R = await this.reglages(), q = nettoie(m.design); if (!q.ok) throw oups(q.erreur); const { c, manque } = contact(m.contact); if (manque) throw oups('Complète ton adresse.'); const p = prix(q.design, R), port = envoi(c.pays, p.total, R), d = D(), id = `d${Date.now().toString(36)}`; d.l.unshift({ id, numero: d.n++, cree: new Date().toISOString(), paye: null, statut: 'attente', email: d.u.email, contact: c, design: q.design, vue: m.vue, detail: p, port_centimes: Math.round(port * 100), total_centimes: Math.round((p.total + port) * 100), suivi: '' }); d.l = d.l.slice(0, 12); G(d); return { demo: id }; },
   async reprends(id) { return { demo: id }; }, async paie(id) { const d = D(), c = d.l.find(x => x.id === id); if (c && c.statut === 'attente') Object.assign(c, { statut: 'payee', paye: new Date().toISOString() }); G(d); },
   async mesCommandes() { const d = D(); return (await this.toutes()).filter(c => c.email === d.u?.email); }, async toutes() { return D().l.map(c => ({ ...c, nom: c.design.s.name, mode: c.design.mode, wifi: c.design.s.ledWifi, code: c.design.s.ledCode })); }, async admin() { return true; }, async design(id) { return D().l.find(c => c.id === id)?.design; },
-  async suis(id, o) { const d = D(); Object.assign(d.l.find(c => c.id === id) || {}, o); G(d); }, async regle(data) { if (!ecrire('boutique-reglages', data)) throw oups('Plus de place dans ce navigateur.'); }
+  async suis(id, o) { const d = D(); Object.assign(d.l.find(c => c.id === id) || {}, o); G(d); }, async avertis() { return { demo: true }; }, async regle(data) { if (!ecrire('boutique-reglages', data)) throw oups('Plus de place dans ce navigateur.'); }
 };
 export const C = demo ? faux : vrai;
 export const STATUTS = { attente: 'Paiement en attente', payee: 'Payée', fabrication: 'En fabrication', expediee: 'Expédiée', terminee: 'Terminée', annulee: 'Annulée', remboursee: 'Remboursée' };

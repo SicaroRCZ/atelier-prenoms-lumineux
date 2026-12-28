@@ -35,7 +35,7 @@ export function nettoie(d) {
   s.height = Math.round(s.height || (logo ? 100 : 60));
   for (const k of ['under', 'frame', 'split', 'fins', 'ledWifi']) if (e[k] !== undefined) s[k] = e[k] === true;
   if (['uni', 'grad', 'rgb'].includes(e.light)) s.light = e.light; if (['end', 'start', 'both'].includes(e.symPos)) s.symPos = e.symPos;
-  s.btn = e.btn ? 'oui' : ''; if (/^\d{8}$/.test(e.ledCode || '')) s.ledCode = e.ledCode;
+  s.btn = e.btn ? 'oui' : ''; s.ledWifi = e.ledWifi === true; if (/^\d{8}$/.test(e.ledCode || '')) s.ledCode = e.ledCode;
   s.name = String(e.name ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().replace(/\s+/g, ' ');
   if (!logo) { const n = [...s.name].length; if (!n) return non('Écris un prénom.'); if (n > 14) return non('14 caractères au maximum.'); }
   else {
