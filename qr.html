@@ -13,7 +13,7 @@
 #nom,.champ{width:100%;height:48px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 #lecture{font-weight:650;color:var(--good)}#lecture.bad{color:var(--bad)}#lecture.attend{color:var(--mid)}
 #face{display:block;width:100%;max-width:300px;border-radius:8px;margin:auto}
-#logovue{max-width:100%;max-height:120px;justify-self:center}
+.orig{max-width:100%;max-height:140px;justify-self:center;border-radius:8px;background:repeating-conic-gradient(#c9cfdb 0 25%,#aab2c4 0 50%) 0 0/16px 16px}.teinte{display:inline-block;width:18px;height:18px;border-radius:5px;border:1px solid var(--line);vertical-align:-4px}#motif [hidden]{display:none}#bob{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}
 </style>
 </head><body>
 <header>
@@ -31,14 +31,14 @@
 <section data-step="code">
 <label for="nom"><h2>Pour quel client ?</h2></label><input id="nom" maxlength="40" autocomplete="off" placeholder="Nom du magasin">
 <h2>Son QR code</h2><input type="file" id="fqr" accept="image/*" hidden>
-<div class="depot" id="dqr"><p id="qrdit"></p><button class="b main" id="pqr">Importer un QR code</button></div>
+<div class="depot" id="dqr"><img id="vueqr" class="orig" alt="Image importée" hidden><p id="qrdit"></p><button class="b main" id="pqr">Importer un QR code</button></div>
 <label for="lien" class="g"><h3>Ce qu'il ouvre</h3><textarea id="lien" maxlength="400" spellcheck="false" autocapitalize="off"></textarea></label>
 <p class="note">Colle un lien ici si tu n'as pas d'image. Le panneau se met à jour tout seul.</p>
 <canvas id="face" role="img" aria-label="Façade du panneau"></canvas>
 <p id="lecture" role="status"></p>
-<h2>Style du motif</h2><div class="seg" id="motif"><button data-s="traits">Traits</button><button data-s="carres">Carrés</button><button data-s="points">Points</button></div>
-<h3>Repères des coins</h3><div class="seg" id="coins"><button data-s="carres">Carrés</button><button data-s="doux">Adoucis</button><button data-s="ronds">Ronds</button></div>
-<p class="note" id="coinsnote"></p>
+<h2>Style du motif</h2><div class="seg" id="motif"><button data-s="original" hidden>Original</button><button data-s="traits">Traits</button><button data-s="carres">Carrés</button><button data-s="points">Points</button></div>
+<div class="g" id="coinsbox"><h3>Repères des coins</h3><div class="seg" id="coins"><button data-s="carres">Carrés</button><button data-s="doux">Adoucis</button><button data-s="ronds">Ronds</button></div>
+<p class="note" id="coinsnote"></p></div>
 </section>
 
 <section data-step="texte">
@@ -52,11 +52,12 @@
 
 <section data-step="logo">
 <h2>Logo au centre</h2><input type="file" id="flogo" accept="image/*" hidden>
-<div class="depot" id="dlogo"><canvas id="logovue" hidden></canvas><p id="logodit"></p><div class="two"><button class="b main" id="plogo">Importer un logo</button><button class="b" id="xlogo" hidden>Retirer le logo</button></div></div>
-<p class="note">PNG, SVG ou JPG. Il est recadré tout seul et reste sur ton appareil. Demande l'accord du magasin avant de vendre avec son logo.</p>
+<div class="depot" id="dlogo"><img id="logovue" class="orig" alt="Logo importé" hidden><p id="logodit"></p><div class="two"><button class="b main" id="plogo">Importer un logo</button><button class="b" id="xlogo" hidden>Retirer le logo</button></div></div>
+<p class="note">PNG, SVG ou JPG. Il reste sur ton appareil. Demande l'accord du magasin avant de vendre avec son logo.</p>
 <div class="g" id="logobox"><div id="r-logo"></div>
-<label class="c"><input type="checkbox" id="fond">Garder le fond de l'image</label>
-<h3>Bobines du logo</h3><div id="bob"></div><p class="note" id="bobdit"></p></div>
+<button class="b" id="renfort" hidden>Agrandir le logo en refaisant le QR code</button><p class="note" id="fortnote" hidden>Le QR code est refait pour supporter un plus grand logo : son dessin diffère de l'original, le lien reste le même. Touche « Original » à l'étape QR code pour revenir.</p>
+<h3>Fond du logo</h3><div class="seg" id="fond"><button data-s="original">Original</button><button data-s="sans">Retiré</button><button data-s="corps">Couleur du corps</button></div></div>
+<div class="g" id="bobbox"><h3>Bobines utilisées</h3><div id="bob"></div><p class="note" id="bobdit"></p></div>
 </section>
 
 <section data-step="couleurs">

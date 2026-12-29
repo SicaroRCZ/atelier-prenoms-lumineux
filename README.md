@@ -15,7 +15,7 @@ Application web pour créer un prénom, un logo ou un panneau QR code lumineux �
 - `bambu.js`, `bambu-a2l.json` : projet .3mf pour Bambu Studio, avec les profils A2L exportés par Bambu Studio 2.9.2
 - `worker.js`, `moteur.js` : calcul en arrière-plan
 - `vue3d.js` : aperçu 3D
-- `qr.html`, `qr.js` : section QR code (import du QR code et du logo, test de lecture, exports) ; `geo-qr.js` : volumes du panneau, avec les outils de `geo.js`
+- `qr.html`, `qr.js` : section QR code (test de lecture, exports) ; `lecture-qr.js` : reprise à l'identique du QR code et du logo importés ; `geo-qr.js` : volumes du panneau, avec les outils de `geo.js`
 - `trace.js` : conversion d'une image de logo en contours
 - `vignettes.js` : dessins des boutons, générés à partir de `geo.js`
 - `fonts/`, `vendor/`, `licences/` : polices, bibliothèques et leurs licences
