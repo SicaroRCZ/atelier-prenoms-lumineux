@@ -1,5 +1,5 @@
 // Section QR code de l'atelier : lit un QR code, le redessine et en fait un panneau lumineux.
-import { GLOW, BODY, LOGO } from './catalogue.js';
+import { GLOW, BODY, LOGO, CATS, FONTS, catOf } from './catalogue.js';
 import { TARIFS, calcul } from './prix.js';
 import { demande } from './moteur.js';
 import { apercu } from './vue3d.js';
@@ -11,9 +11,9 @@ const $ = i => document.getElementById(i), fr = (v, n = 2) => String(+v.toFixed(
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const EXEMPLE = 'https://example.com', NOIR = '#1b1a1a', BLANC = '#f6f4ee';
-const DEF = { nom: '', lien: EXEMPLE, motif: 'traits', coins: 'carres', bodyc: NOIR, qrc: '', glowc: '#f4f8ff', taille: 250, depth: 40, bord: 16, support: 'pieds', part: 24, fond: false, logo: null, bobs: [], fin: true, light: 'uni', glow2: '#ffffff', anim: '' };
-const STEPS = [['code', 'QR code', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z'], ['logo', 'Logo', 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'], ['couleurs', 'Couleurs', 'M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z'], ['taille', 'Taille', 'M4 14V4h10M20 10v10H10M4 4l16 16'], ['fichiers', 'Fichier', 'M12 4v11M7 11l5 5 5-5M5 20h14']];
-const REG = { taille: [['taille', 'Côté du panneau', 150, 300, 10], ['depth', 'Profondeur', 32, 60, 1], ['bord', 'Largeur du cadre', 15, 30, 1]], logo: [['part', 'Taille du logo', 14, 30, 1]] };
+const DEF = { nom: '', lien: EXEMPLE, motif: 'traits', coins: 'carres', bodyc: NOIR, qrc: '', glowc: '#f4f8ff', taille: 250, depth: 40, bord: 16, haut: '', bas: '', police: 'poppins', texteH: 16, support: 'pieds', part: 24, fond: false, logo: null, bobs: [], fin: true, light: 'uni', glow2: '#ffffff', anim: '' };
+const STEPS = [['code', 'QR code', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z'], ['texte', 'Texte', 'M5 7V5h14v2M12 5v14M9 19h6'], ['logo', 'Logo', 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'], ['couleurs', 'Couleurs', 'M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z'], ['taille', 'Taille', 'M4 14V4h10M20 10v10H10M4 4l16 16'], ['fichiers', 'Fichier', 'M12 4v11M7 11l5 5 5-5M5 20h14']];
+const REG = { taille: [['taille', 'Côté du panneau', 150, 300, 10], ['depth', 'Profondeur', 32, 60, 1], ['bord', 'Largeur du cadre', 15, 30, 1]], logo: [['part', 'Taille du logo', 14, 30, 1]], texte: [['texteH', 'Hauteur des lettres', 8, 30, 1]] };
 
 let s = { ...DEF, ...lire('enseigne-qr', {}) }, step = 'code', view = 'front', on = true, D = null, V = null, img = null, art = null, tour = 0, encours = false, id = lire('enseigne-qr-id', '');
 const P = { ...TARIFS, ...lire('enseigne-tarifs', {}) };
@@ -53,6 +53,7 @@ function prepareLogo() { // rôles et bobines du moment, puis contours
 const teintes = () => [...(s.qrc ? [s.qrc] : []), ...(art ? s.bobs : [])];
 
 // --- calcul : une demande à la fois, toujours la plus récente ---
+const net = t => t.trim().replace(/\s+/g, ' ');
 let raf = 0; function update() { ecrire('enseigne-qr', s); tour++; $('go').disabled = $('bambu').disabled = true; clearTimeout(raf); raf = setTimeout(compute, 160); }
 async function compute() {
   if (encours) return; encours = true;
@@ -60,14 +61,15 @@ async function compute() {
     try {
       const t = s.lien.trim(); if (!t) m = 'Importe un QR code ou colle un lien.';
       else { const qr = matrice(t); prepareLogo(); let zone = 0; if (art) { zone = Math.round(qr.length * s.part / 100); if (zone % 2 === 0) zone++; }
-        d = await demande({ type: 'qr', o: { qr, taille: s.taille, depth: s.depth, bord: s.bord, motif: s.motif, coins: s.coins, support: s.support, qrPart: !!s.qrc, art, zone } }); if (!d.ok) { d = null; m = 'Cette combinaison ne passe pas. Change un peu la taille du logo ou le style.'; } }
-    } catch (e) { console.error(e); d = null; m = 'Cette combinaison ne passe pas. Change un réglage.'; }
+        d = await demande({ type: 'qr', o: { qr, taille: s.taille, depth: s.depth, bord: s.bord, motif: s.motif, coins: s.coins, support: s.support, qrPart: !!s.qrc, art, zone, haut: net(s.haut), bas: net(s.bas), police: s.police, texteH: s.texteH } }); if (!d.ok) { d = null; m = 'Cette combinaison ne passe pas. Change un peu la taille du logo ou le style.'; } }
+    } catch (e) { console.error(e); d = null; m = e.message === 'police' ? 'Cette police ne s\'est pas chargée. Vérifie ta connexion.' : 'Cette combinaison ne passe pas. Change un réglage.'; }
     clearTimeout(lent); if (n !== tour) continue; D = d; dis(m, true); await resultat(); }
   encours = false;
 }
 async function resultat() {
   const pret = !!D; $('go').disabled = $('bambu').disabled = !pret; V?.set(D); argent(); if (!D) { $('dim').textContent = '–'; $('fit').textContent = $('lecture').textContent = ''; return; }
-  $('dim').textContent = `${D.width} × ${D.height} × ${D.depth} mm`; $('fit').textContent = `Tient en un seul morceau sur ton A2L. Un point du QR code mesure ${fr(D.cell, 1)} mm.`;
+  $('dim').textContent = `${D.width} × ${Math.round(D.height)} × ${D.depth} mm`; $('fit').textContent = `${D.height >= 312 ? 'Hauteur maximum de ton A2L : le QR code est un peu réduit pour laisser la place au texte. ' : 'Tient en un seul morceau sur ton A2L. '}Un point du QR code mesure ${fr(D.cell, 1)} mm.`;
+  $('textedit').textContent = D.miss.length ? `Cette police n'a pas : ${[...new Set(D.miss)].join(' ')}. Choisis-en une autre.` : D.fin ? 'Des traits sont trop fins pour ta buse. Agrandis les lettres ou choisis une police plus épaisse.' : D.reduit ? 'Texte long : les lettres sont réduites pour tenir sur la largeur.' : ''; $('textedit').classList.toggle('bad', !!(D.miss.length || D.fin));
   await verifie();
 }
 
@@ -76,25 +78,25 @@ const rvb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), hex 
 const lum = c => { const [r, g, b] = rvb(c).map(v => v > .04045 ? ((v + .055) / 1.055) ** 2.4 : v / 12.92); return .2126 * r + .7152 * g + .0722 * b; }, contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
 const sombre = () => s.qrc || s.bodyc;
 function dessine(px, allume, flou = 0) {
-  const { S, B, K, N, T } = D.face, c = toile(px), x = c.getContext('2d', { willReadFrequently: true }), k = px / S, chemin = l => { x.beginPath(); for (const p of l) { p.forEach(([a, b], i) => i ? x.lineTo((a + S / 2) * k, (S - b) * k) : x.moveTo((a + S / 2) * k, (S - b) * k)); x.closePath(); } x.fill(); };
-  if (flou) x.filter = `blur(${flou}px)`; x.fillStyle = s.bodyc; x.fillRect(0, 0, px, px); x.fillStyle = allume ? s.glowc : BLANC; x.fillRect(B * k, B * k, (S - 2 * B) * k, (S - 2 * B) * k);
+  const { S, H, B, K, N, T } = D.face, k = px / S, c = toile(px, H * k), x = c.getContext('2d', { willReadFrequently: true }), chemin = l => { x.beginPath(); for (const p of l) { p.forEach(([a, b], i) => i ? x.lineTo((a + S / 2) * k, (H - b) * k) : x.moveTo((a + S / 2) * k, (H - b) * k)); x.closePath(); } x.fill(); };
+  if (flou) x.filter = `blur(${flou}px)`; x.fillStyle = s.bodyc; x.fillRect(0, 0, px, c.height); x.fillStyle = allume ? s.glowc : BLANC; x.fillRect(B * k, B * k, (S - 2 * B) * k, (H - 2 * B) * k);
   x.fillStyle = sombre(); chemin(K); x.fillStyle = s.bodyc; chemin(N); const l = art ? s.bobs : []; for (const [i, p] of T) { x.fillStyle = allume ? mele(l[i - 1] || '#ffffff', s.glowc) : l[i - 1] || '#ffffff'; chemin(p); } return c;
 }
 let essai = 0;
 async function verifie() {
-  const moi = ++essai, e = $('lecture'), f = $('face'), g = dessine(720, on); f.width = f.height = 720; f.getContext('2d').drawImage(g, 0, 0);
+  const moi = ++essai, e = $('lecture'), f = $('face'), g = dessine(720, on); f.width = g.width; f.height = g.height; f.getContext('2d').drawImage(g, 0, 0);
   const r = contraste(sombre(), s.glowc), r2 = contraste(sombre(), BLANC), faible = Math.min(r, r2) < 4 || lum(sombre()) > Math.min(lum(s.glowc), lum(BLANC));
   $('contraste').textContent = faible ? 'Le QR code ne ressort pas assez. Choisis un corps plus foncé, une lumière plus claire, ou un QR code noir.' : 'Le contraste est bon pour un téléphone.'; $('contraste').classList.toggle('bad', faible);
   e.className = 'attend'; e.textContent = 'Test de lecture…'; const lus = { true: 0, false: 0 }, tailles = [420, 600, 840];
-  try { const lit = await jsqr(); for (const a of [true, false]) for (const px of tailles) { const c = dessine(px, a, px / 600), d = c.getContext('2d').getImageData(0, 0, px, px); if (lit(d.data, px, px, { inversionAttempts: 'dontInvert' })?.data === s.lien.trim()) lus[a]++; } } catch { if (moi === essai) e.textContent = 'Le test de lecture ne s\'est pas chargé.'; return; }
+  try { const lit = await jsqr(); for (const a of [true, false]) for (const px of tailles) { const c = dessine(px, a, px / 600), d = c.getContext('2d').getImageData(0, 0, px, c.height); if (lit(d.data, px, c.height, { inversionAttempts: 'dontInvert' })?.data === s.lien.trim()) lus[a]++; } } catch { if (moi === essai) e.textContent = 'Le test de lecture ne s\'est pas chargé.'; return; }
   if (moi !== essai) return; const pire = Math.min(lus.true, lus.false), ok = pire > 0 && !faible; e.className = ok ? '' : 'bad';
   e.textContent = ok ? 'Lisible à l\'écran, allumé et éteint.' : !lus.true && !lus.false ? 'Illisible. Réduis le logo ou choisis le style Carrés.' : 'Lecture fragile. Réduis le logo, choisis des repères carrés ou une couleur plus foncée.';
 }
 
 function argent() {
   if (!D) { $('info').textContent = $('gain').textContent = $('sum').textContent = ''; $('price').textContent = '–'; return; }
-  const c = calcul(D, P), g = Math.round(c.gNoir + c.gBlanc), taille = `${fr(D.width / 10)} × ${fr(D.height / 10)} × ${fr(D.depth / 10)} cm`;
-  $('info').innerHTML = `<span>${D.width} × ${D.height} mm</span><b>${c.erreur ? '' : eur(c.ttc)}</b>`; $('price').textContent = c.erreur ? '–' : eur(c.ttc); $('gain').className = c.benef < 0 ? 'bad' : ''; $('gain').textContent = c.erreur || `Coût de revient ${eur(c.cout)}, bénéfice ${eur(c.benef)}.`;
+  const c = calcul(D, P), g = Math.round(c.gNoir + c.gBlanc), taille = `${fr(D.width / 10)} × ${fr(D.height / 10, 1)} × ${fr(D.depth / 10)} cm`;
+  $('info').innerHTML = `<span>${D.width} × ${Math.round(D.height)} mm</span><b>${c.erreur ? '' : eur(c.ttc)}</b>`; $('price').textContent = c.erreur ? '–' : eur(c.ttc); $('gain').className = c.benef < 0 ? 'bad' : ''; $('gain').textContent = c.erreur || `Coût de revient ${eur(c.cout)}, bénéfice ${eur(c.benef)}.`;
   $('sum').textContent = `Panneau ${s.nom.trim() || 'sans nom'}, ${taille}, ${g} g de filament, environ ${fr(c.h, 0)} h d'impression.`;
   $('montage').innerHTML = [`Coupe ${D.lignes} bandes de ruban WS2812B 5 V, soit ${fr(D.metres)} m et ${D.leds} LED. Colle-les en lignes droites dans le couvercle, tournées vers la façade, sans les plier.`, 'Relie la fin de chaque bande au début de la suivante avec trois petits fils, en suivant les flèches.', `Dans l'atelier, l'étape Code LED écrit le programme de l'ESP32. Mets ${D.leds} LED et 500 mA au maximum. Fixe la carte dans le couvercle avec un isolant dessous.`, 'Passe le câble USB par le trou ovale et bloque-le avec un collier dans les deux petits trous à côté.', 'Ferme avec quatre vis de 3 × 10 mm.', s.support === 'mur' ? 'Accroche le panneau sur deux vis à tête de 8 mm au maximum. Vérifie qu\'il ne bouge pas.' : 'Glisse le cadre dans les deux pieds et bloque-les avec un point de colle. Mets des patins en caoutchouc dessous et fixe le câble au comptoir.'].map(t => `<li>${esc(t)}</li>`).join('');
 }
@@ -125,15 +127,20 @@ function peins() {
   const l = !!s.logo && !!img; $('logobox').hidden = $('xlogo').hidden = $('logovue').hidden = !l; $('plogo').textContent = l ? 'Changer de logo' : 'Importer un logo'; $('logodit').textContent = l ? s.logo.name : 'Aucun logo pour l\'instant. Le QR code prend toute la place.'; $('fond').checked = s.fond;
   if (l) { const c = $('logovue'), i = new ImageData(new Uint8ClampedArray(img.px), img.w, img.h); c.width = img.w; c.height = img.h; c.getContext('2d').putImageData(i, 0, 0); prepareLogo();
     if (!document.activeElement?.closest('#bob')) $('bob').innerHTML = `<div><i style="background:${esc(s.bodyc)}"></i><span>Corps</span></div><div><i style="background:${BLANC}"></i><span>Blanc</span></div>` + s.bobs.map((c, i) => `<label><input type="color" data-i="${i}" value="${/^#[\da-f]{6}$/i.test(c) ? c : '#ffffff'}"><span>Couleur ${i + 1}</span></label>`).join(''); $('bobdit').textContent = !s.bobs.length ? 'Ce logo utilise seulement le corps et le blanc.' : 'Chaque couleur du logo prend la bobine la plus proche. Mets ici la vraie couleur de tes bobines.'; }
+  for (const k of ['haut', 'bas']) if (document.activeElement !== $('t-' + k)) $('t-' + k).value = s[k]; if (!catOf(s.police)) s.police = DEF.police;
   marks(); V?.paint();
 }
+let cat = ''; const faces = new Set(), face = k => { if (faces.has(k)) return; faces.add(k); const f = new FontFace('e-' + k, `url(fonts/${k}.woff)`); f.load().then(() => document.fonts.add(f)).catch(() => faces.delete(k)); };
+function polices() { press('cats', cat); $('fonts').innerHTML = CATS[cat].map(([k, n]) => `<button data-s="${k}"><b style="font-family:'e-${k}',sans-serif"></b><span>${n}</span></button>`).join(''); const t = net(s.bas || s.haut).slice(0, 14) || 'Scannez-moi'; $('fonts').querySelectorAll('b').forEach(b => b.textContent = t); CATS[cat].forEach(f => face(f[0])); press('fonts', s.police); }
 function marks() { document.querySelectorAll('#views [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view)); $('led').setAttribute('aria-pressed', on); }
-function va(k) { step = k; document.querySelectorAll('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $('steps').querySelectorAll('button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const n = STEPS[STEPS.findIndex(x => x[0] === k) + 1]; $('next').hidden = !n; if (n) $('next').textContent = `Suivant : ${n[1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); }
+function va(k) { step = k; document.querySelectorAll('[data-step]').forEach(e => e.hidden = e.dataset.step !== k); $('steps').querySelectorAll('button').forEach(b => b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); const n = STEPS[STEPS.findIndex(x => x[0] === k) + 1]; $('next').hidden = !n; if (k === 'texte') { cat = catOf(s.police); polices(); } if (n) $('next').textContent = `Suivant : ${n[1].toLowerCase()}`; $('panel').scrollTop = 0; if (innerWidth < 900) scrollTo(0, 0); }
 
 function build() {
   $('steps').innerHTML = STEPS.map(([k, l, p]) => `<button data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</button>`).join(''); $('steps').onclick = e => { const b = e.target.closest('button'); if (b) va(b.dataset.k); }; $('next').onclick = () => va(STEPS[STEPS.findIndex(x => x[0] === step) + 1][0]);
   $('lieu').onclick = e => { const l = e.target.closest('a')?.dataset.l; if (!l) return; const o = lire('enseigne-etat', {}); if (l === 'ventes' || o.step === 'ventes') ecrire('enseigne-etat', { ...o, step: l }); };
   for (const k in REG) { $('r-' + k).innerHTML = REG[k].map(([i, n, a, b, p]) => `<div class="r"><label for="i-${i}">${n}</label><output id="o-${i}"></output><input type="range" id="i-${i}" min="${a}" max="${b}" step="${p}"></div>`).join(''); for (const [i] of REG[k]) $('i-' + i).oninput = e => { s[i] = +e.target.value; $('o-' + i).textContent = s[i] + (i === 'part' ? ' %' : ' mm'); update(); }; }
+  for (const k of ['haut', 'bas']) $('t-' + k).oninput = e => { s[k] = e.target.value; update(); }; $('t-suggere').onclick = e => { const b = e.target.closest('button'); if (b) { s.bas = b.textContent; $('t-bas').value = s.bas; update(); } };
+  $('cats').innerHTML = Object.keys(CATS).map(k => `<button data-s="${k}">${k}</button>`).join(''); $('cats').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.dataset.s; polices(); } }; $('fonts').onclick = e => { const b = e.target.closest('button'); if (b) { s.police = b.dataset.s; press('fonts', s.police); update(); } };
   const clic = (i, f) => $(i).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { f(b.dataset.s); peins(); update(); } });
   for (const k of ['motif', 'coins', 'support']) clic(k, v => s[k] = v); clic('finition', v => s.fin = v === 'fin'); clic('qrseg', v => { s.qrc = v === 'corps' ? '' : s.qrc || NOIR; });
   for (const [k, l] of [['bodyc', BODY], ['qrc', BODY], ['glowc', GLOW]]) { pastilles(k, l); clic(k, v => s[k] = v); $('i-' + k).oninput = e => { s[k] = e.target.value; peins(); update(); }; }
