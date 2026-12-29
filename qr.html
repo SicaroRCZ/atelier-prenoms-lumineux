@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>QR code lumineux, atelier Prénéon</title>
+<meta name="description" content="Transforme un QR code en panneau lumineux à imprimer en 3D : import du QR code et du logo, couleurs, aperçu avec les LED, fichiers Bambu Studio et STEP.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#13203f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313203f'/%3E%3Cpath d='M7 7h7v7H7zM18 7h7v7h-7zM7 18h7v7H7zM18 18h3v3h-3zM22 22h3v3h-3z' fill='%23ffe2a8'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/ui/mona.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<style>
+.depot{display:grid;gap:12px;padding:14px;background:var(--soft);border-radius:12px}.depot.over{outline:3px dashed var(--ink)}
+#lien{width:100%;min-height:78px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font:inherit;resize:vertical;overflow-wrap:anywhere}
+#nom{width:100%;height:48px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+#lecture{font-weight:650;color:var(--good)}#lecture.bad{color:var(--bad)}#lecture.attend{color:var(--mid)}
+#face{display:block;width:100%;max-width:300px;border-radius:8px;margin:auto}
+#logovue{max-width:100%;max-height:120px;justify-self:center}
+</style>
+</head><body>
+<header>
+<h1>Prénéon</h1><div id="lieu"><a href="index.html" data-l="creer">Atelier</a><a href="qr.html" aria-current="page">QR<i style="font-style:normal">&nbsp;code</i></a><a href="index.html" data-l="ventes">Ventes</a></div>
+<button id="open" class="hb" aria-label="Mes panneaux"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Mes panneaux</span></button><button id="keep" class="hb main" aria-label="Enregistrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.500L6 20V5a1 1 0 0 1 1-1z"/></svg><span>Enregistrer</span></button>
+</header>
+<main>
+<div id="stage"><p id="wait">Chargement de l'aperçu…</p><p id="info"></p>
+<div id="views"><button data-v="front">Devant</button><button data-v="leds">Intérieur</button><button data-v="back">Dos</button><button id="led">LED</button></div></div>
+<div id="side">
+<p id="msg" role="status" hidden></p>
+<nav id="steps" aria-label="Étapes"></nav>
+<div id="panel">
+
+<section data-step="code">
+<label for="nom"><h2>Pour quel client ?</h2></label><input id="nom" maxlength="40" autocomplete="off" placeholder="Nom du magasin">
+<h2>Son QR code</h2><input type="file" id="fqr" accept="image/*" hidden>
+<div class="depot" id="dqr"><p id="qrdit"></p><button class="b main" id="pqr">Importer un QR code</button></div>
+<label for="lien" class="g"><h3>Ce qu'il ouvre</h3><textarea id="lien" maxlength="400" spellcheck="false" autocapitalize="off"></textarea></label>
+<p class="note">Colle un lien ici si tu n'as pas d'image. Le panneau se met à jour tout seul.</p>
+<canvas id="face" role="img" aria-label="Façade du panneau"></canvas>
+<p id="lecture" role="status"></p>
+<h2>Style du motif</h2><div class="seg" id="motif"><button data-s="traits">Traits</button><button data-s="carres">Carrés</button><button data-s="points">Points</button></div>
+<h3>Repères des coins</h3><div class="seg" id="coins"><button data-s="carres">Carrés</button><button data-s="doux">Adoucis</button><button data-s="ronds">Ronds</button></div>
+<p class="note" id="coinsnote"></p>
+</section>
+
+<section data-step="logo">
+<h2>Logo au centre</h2><input type="file" id="flogo" accept="image/*" hidden>
+<div class="depot" id="dlogo"><canvas id="logovue" hidden></canvas><p id="logodit"></p><div class="two"><button class="b main" id="plogo">Importer un logo</button><button class="b" id="xlogo" hidden>Retirer le logo</button></div></div>
+<p class="note">PNG, SVG ou JPG. Il est recadré tout seul et reste sur ton appareil. Demande l'accord du magasin avant de vendre avec son logo.</p>
+<div class="g" id="logobox"><div id="r-logo"></div>
+<label class="c"><input type="checkbox" id="fond">Garder le fond de l'image</label>
+<h3>Bobines du logo</h3><div id="bob"></div><p class="note" id="bobdit"></p></div>
+</section>
+
+<section data-step="couleurs">
+<h2>Couleur du corps</h2><div class="sw" id="bodyc"></div>
+<h2>Couleur du QR code</h2><div class="seg" id="qrseg"><button data-s="corps">Comme le corps</button><button data-s="autre">Autre couleur</button></div><div class="sw" id="qrc"></div>
+<p class="note">Une autre couleur prend une bobine de plus : il n'en reste alors qu'une pour les couleurs du logo.</p>
+<h2>Lumière des LED</h2><div class="sw" id="glowc"></div>
+<p class="note" id="contraste" role="status"></p>
+</section>
+
+<section data-step="taille">
+<p id="dim"></p><p class="note" id="fit"></p><div id="r-taille"></div>
+<h2>Fixation</h2><div class="seg" id="support"><button data-s="pieds">Sur deux pieds</button><button data-s="mur">Accroché au mur</button></div><p class="note" id="supnote"></p>
+</section>
+
+<section data-step="fichiers">
+<p id="sum"></p>
+<div id="bigprice"><p id="price">–</p><p id="gain"></p></div><p class="note">Calculé avec tes tarifs de l'étape Prix de l'atelier.</p>
+<h2>Pour Bambu Studio</h2><div class="seg" id="finition"><button data-s="fin">Belle finition, 0,12 mm</button><button data-s="rapide">Plus rapide, 0,2 mm</button></div>
+<button class="b main" id="bambu" disabled>Télécharger le projet (.3mf)</button><p class="note" id="bambumsg" role="status"></p>
+<p class="note">Bobine 1 : corps. Bobine 2 : blanc de la façade. Bobines 3 et 4 : autres couleurs, s'il y en a. Imprime les plateaux un par un.</p>
+<h2>Pour Fusion 360</h2><button class="b" id="go" disabled>Télécharger le fichier STEP</button><p class="note" id="done" role="status"></p>
+<h2>Le montage</h2><ol id="montage"></ol>
+<h2>Avant de vendre</h2><ul><li>Imprime d'abord un essai et scanne-le avec plusieurs téléphones, allumé puis éteint.</li><li>Fournis un chargeur USB 5 V de marque, marqué CE. Garde la limite de 500 mA : le PLA ramollit vers 55 °C, jamais en vitrine au soleil.</li><li>Un panneau avec LED est un appareil électrique. Renseigne-toi sur le marquage CE et Recupel, et fais contrôler le premier par une personne qualifiée.</li></ul>
+</section>
+<button class="b main" id="next"></button>
+</div></div></main>
+<dialog id="lib"><div class="dh"><h2>Mes panneaux</h2><button class="ic" id="close" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div id="list"></div><button class="b" id="fresh">Nouveau panneau</button><p class="note">Tes panneaux restent dans ce navigateur.</p></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="trace.js"></script>
+<script type="module" src="qr.js"></script>
+</body></html>

@@ -1,6 +1,6 @@
 // Géométrie en arrière-plan : la page reste fluide pendant le calcul.
 const surFil = typeof importScripts === 'function';
-if (surFil) importScripts('vendor/opentype.min.js', 'vendor/clipper.js', 'vendor/earcut.min.js', 'geo.js', 'bambu.js');
+if (surFil) importScripts('vendor/opentype.min.js', 'vendor/clipper.js', 'vendor/earcut.min.js', 'geo.js', 'geo-qr.js', 'bambu.js');
 self.Atelier = (() => {
   const polices = new Map(); let dernier = null, profils = null;
   const police = async k => { if (!polices.has(k)) { const r = await fetch(`fonts/${k}.woff`); if (!r.ok) throw Error('police'); polices.set(k, opentype.parse(await r.arrayBuffer())); } return polices.get(k); };
@@ -11,6 +11,10 @@ self.Atelier = (() => {
       if (d.miss.length || d.empty || !d.parts.length || !d.ok) return { miss: d.miss, empty: d.empty || !d.parts?.length, ok: d.ok };
       dernier = d; const { miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, vis, visNon, visBesoin, btn, btnNon, btnBesoin, btnSort, btnXY, trouCable, nt, conseil } = d;
       return { ok: true, miss, lost, width, height, depth, bounds, cable, pieces, n, litCut, keys, area, cm3, w, vis, visNon, visBesoin, btn, btnNon, btnBesoin, btnSort, btnXY, trouCable, nt, conseil, parts: d.parts.map(p => { const q = Enseigne.mesh(p.B, tri); return { kind: p.kind, c: p.c || 0, i: p.i, pos: new Float32Array(q.pos), nor: new Float32Array(q.nor) }; }) };
+    }
+    if (m.type === 'qr') { // panneau QR code : les exports ci-dessous servent aussi pour lui
+      dernier = null; const d = PanneauQR.design(m.o); if (!d.ok) return { ok: false }; dernier = d;
+      const { width, height, depth, bounds, n, w, nt, cell, metres, leds, area, cm3, face } = d; return { ok: true, lignes: d.lignes.length, lueurs: d.lueurs, width, height, depth, bounds, n, w, nt, cell, metres, leds, area, cm3, face, parts: PanneauQR.apercu(d, tri) };
     }
     if (m.type === 'mesure') { // seulement les quantités, sans toucher à la pièce en cours
       const d = Enseigne.design(m.o.art ? null : await police(m.o.font), m.texte, m.o); if (d.miss.length || d.empty || !d.parts.length || !d.ok) return { ok: false };

@@ -756,6 +756,7 @@ const Enseigne = (() => {
     }
     return { ok: put.every(q => q.B.ok), text: step(name, put) };
   }
-  return { design, mesh, exportStep, pieces, SYMBOLS: Object.keys(SYMBOLS), symbol: k => SYMBOLS[k](), LUMIERES: Object.keys(LUMIERES), FORMES: Object.keys(FORMES).filter(k => k !== 'bulle0') };
+  const outils = { toC, loops, offset, union, diff, build, circle, big, open }; // pour geo-qr.js
+  return { outils, design, mesh, exportStep, pieces, SYMBOLS: Object.keys(SYMBOLS), symbol: k => SYMBOLS[k](), LUMIERES: Object.keys(LUMIERES), FORMES: Object.keys(FORMES).filter(k => k !== 'bulle0') };
 })();
 if (typeof module !== 'undefined') module.exports = Enseigne;
