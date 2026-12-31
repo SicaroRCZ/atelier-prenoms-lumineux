@@ -12,7 +12,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disa
 /* barre du haut */
 header{display:flex;align-items:center;gap:8px;height:60px;padding:0 max(8px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));background:var(--nuit);color:#fff}
 h1{font-size:19px;font-weight:850;font-stretch:118%;letter-spacing:-.02em;line-height:1}
-#lieu{display:flex;gap:18px;margin:0 auto 0 14px}#lieu button{position:relative;min-height:60px;border:0;border-bottom:4px solid transparent;border-top:4px solid transparent;background:none;padding:0;font-weight:650;color:#bac6e2}#lieu [aria-pressed=true]{color:#fff;border-bottom-color:#ffe2a8}
+#lieu{display:flex;gap:18px;margin:0 auto 0 14px}#lieu button,#lieu a{position:relative;min-height:60px;border:0;border-bottom:4px solid transparent;border-top:4px solid transparent;background:none;padding:0;font-weight:650;color:#bac6e2;white-space:nowrap}#lieu a{display:flex;align-items:center;text-decoration:none}#lieu [aria-pressed=true],#lieu [aria-current]{color:#fff;border-bottom-color:#ffe2a8}
 #lieu b{display:inline-block;margin-left:6px;min-width:20px;height:20px;padding:0 6px;border-radius:6px;background:#ffe2a8;color:#13203f;font-size:13px;line-height:20px;text-align:center}
 .ic{width:44px;height:44px;border:0;background:none;border-radius:10px;display:grid;place-items:center;flex:none}.ic:disabled{opacity:.35}.ic svg,.hb svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .hb{min-height:44px;min-width:44px;padding:0 10px;border:0;border-radius:10px;background:none;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}.hb.main{background:#ffe2a8;color:#13203f;font-weight:700}
@@ -109,3 +109,4 @@ a.b{display:grid;place-items:center;text-align:center;text-decoration:none}@medi
 @media(min-width:900px){#trop{top:76px}}
 @media(max-width:899px){.ventes #steps{display:none}body.ventes{padding-bottom:0}}
 #planled svg{display:block;width:100%;margin-top:8px}
+@media(max-width:480px){#lieu{gap:11px;margin-left:4px}#lieu button,#lieu a{font-size:15px}#lieu a i{display:none}header{gap:4px;padding-left:12px}h1{font-size:17px}}
