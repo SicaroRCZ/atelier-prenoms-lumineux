@@ -112,7 +112,8 @@ const Enseigne = (() => {
     }
     return loop(segs);
   }
-  const circle = (x, y, r) => { const p = [[x + r, y], [x - r, y]]; return loop(p.map((a, i) => ({ a, b: p[1 - i], c: [x, y], r, ccw: true }))); };
+  const circle = (x, y, r) => { const u = r * .8191, v = r * Math.sqrt(1 - .8191 * .8191), p = [[x + u, y + v], [x - u, y - v]]; // couture en biais : le milieu d'une corde droite ne tombe jamais dessus
+    return loop(p.map((a, i) => ({ a, b: p[1 - i], c: [x, y], r, ccw: true }))); };
   function sample(s, max = 0.12) {
     if (!s.c) return [s.a];
     const t0 = Math.atan2(s.a[1] - s.c[1], s.a[0] - s.c[0]); let t1 = Math.atan2(s.b[1] - s.c[1], s.b[0] - s.c[0]);
@@ -615,6 +616,36 @@ const Enseigne = (() => {
       for (let y = q[1] + b; y <= q[3] - b; y += 2) for (let x = q[0] + a; x <= q[2] - a; x += 2) { const c = y - q[1] + .3 * Math.abs(x - cx); if (c >= s || (cable && Math.abs(cable[0] - x) < a + cable[2] && Math.abs(cable[1] - y) < b + cable[2])) continue; if (n > 1 && paths.some(p => p.some(r => Math.abs(r[0] - x) < a + 4))) continue; if (big(diff(toC([bx(x - a, y - b, x + a, y + b)]), zone), .02).length) continue; s = c; vis = { ou: 'couvercle', x, y }; }
       if (vis) { vis.trous = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => [vis.x + i * vL / 2, vis.y + j * vl / 2, vr]); holes.push(...vis.trous); } else visNon = 'place';
     }
+    tape = null; // la suite dépend de l'essai en cours
+    // couvercle vissé et porteur : carte, ruban et vis (prénoms)
+    const grille = ps => { // rectangle libre ? réponse immédiate grâce à une somme cumulée
+      const q = bounds(ps), X = Math.floor(q[0]) - 3, Y = Math.floor(q[1]) - 3, nx = Math.ceil(q[2]) + 4 - X, ny = Math.ceil(q[3]) + 4 - Y, s = new Int32Array((nx + 1) * (ny + 1));
+      for (let j = 0; j < ny; j++) { const l = rowHits(ps, Y + j + .5).sort((a, b) => a - b); let c = 0, k = 0; for (let i = 0; i < nx; i++) { while (k < l.length && l[k] < X + i + .5) k++; c += k % 2 ? 0 : 1; s[(j + 1) * (nx + 1) + i + 1] = s[j * (nx + 1) + i + 1] + c; } }
+      return (x0, y0, x1, y1) => { const a = Math.floor(x0) - X, b = Math.floor(y0) - Y, c = Math.ceil(x1) - X, e = Math.ceil(y1) - Y; if (a < 0 || b < 0 || c > nx || e > ny) return false; const w = nx + 1; return s[e * w + c] - s[b * w + c] - s[e * w + a] + s[b * w + a] === 0; };
+    };
+    const porte = [], plots = []; // pièces de maintien sur le couvercle : [tracé, hauteur de départ, hauteur de fin], puis avant-trous
+    if (o.vis === 'support') {
+      const clip = vL === 22 && vl === 12, U0 = clip ? -1.9 : -vL / 2 - 4, U1 = clip ? 25.2 : vL / 2 + 4, V0 = clip ? 11.2 : vl / 2 + 4, ok = grille(offset(S2, -.6)), clair = grille(offset(S2, -.2)), q = bounds(S2), sombre = (x, y) => rowHits(lit, y).filter(h => h < x).length % 2 === 0;
+      const boite = (x, y, [c, e], a, b, v) => { const p = x + a * c, r = x + b * c, g = y + a * e, t = y + b * e; return [Math.min(p, r) - v * Math.abs(e), Math.min(g, t) - v * Math.abs(c), Math.max(p, r) + v * Math.abs(e), Math.max(g, t) + v * Math.abs(c)]; };
+      for (const lp of [25, 14, 0]) { if (vis) break; let s = 1e9; // place pour la fiche USB, droite puis coudée
+        for (const d of [[1, 0], [-1, 0], [0, -1], [0, 1]]) for (let y = q[1]; y <= q[3]; y += 1.5) for (let x = q[0]; x <= q[2]; x += 1.5) {
+          const b = boite(x, y, d, U0, U1, V0); if (!ok(...b)) continue; const f = boite(x, y, d, U1, U1 + lp, 6.5); if (lp && !clair(...f)) continue;
+          const ex = x + d[0] * (U1 + lp), ey = y + d[1] * (U1 + lp); let c = Math.abs(x - cx) * .1 + (d[0] ? 18 : 0); // debout au-dessus du trou : les bandes de LED restent longues
+          if (cable) { const m = cable[2] + 1.2; if (cable[0] > b[0] - m && cable[0] < b[2] + m && cable[1] > b[1] - m && cable[1] < b[3] + m) continue; c += Math.hypot(ex - cable[0], ey - cable[1]); }
+          if (c >= s || n > 1 && paths.some(p => p.some(r => r[0] > b[0] - 4 && r[0] < b[2] + 4))) continue;
+          for (const u of [.15, .5, .85]) for (const v of [-.7, 0, .7]) { const l = U0 + (U1 - U0) * u; if (!sombre(x + l * d[0] - v * V0 * d[1], y + l * d[1] + v * V0 * d[0])) c += 1.2; } if (c >= s) continue;
+          s = c; vis = { ou: 'support', clip, x, y, d, b, f: lp ? f : b, fiche: lp };
+        } }
+      if (!vis) visNon = 'place';
+      else {
+        let k = 0; const loc = (u, v) => [vis.x + u * vis.d[0] - v * vis.d[1] + nudge * .13 + .0071, vis.y + u * vis.d[1] + v * vis.d[0] + nudge * .07 + .0053], cadre = (u0, u1, v0, v1, h0, h1) => { const e = .0131 * ++k; porte.push([polyline([[u0 + e, v0 + e], [u1 - e, v0 + e], [u1 - e, v1 - e], [u0 + e, v1 - e]].map(p => loc(...p))), h0, h1]); };
+        if (clip) { // berceau de la C3 Super Mini : 22,5 x 18 mm, circuit de 1 à 1,2 mm, posé 2,6 mm au-dessus du couvercle
+          cadre(-1.7, 0, -10.9, 10.9, 0, 5.6); cadre(-1, 1.6, -10.4, 10.4, 0, 2.6);
+          for (const j of [-1, 1]) { const w = (a, b) => j > 0 ? [a, b] : [-b, -a]; cadre(-1.2, 1.7, ...w(9.35, 10.9), 0, 4.2); cadre(23.05, 24.9, ...w(6.7, 10.9), 0, 5); cadre(22.3, 24.6, ...w(9.35, 10.8), 0, 5); cadre(-1, .4, ...w(6, 10.5), 4.2, 4.6); cadre(-1, .8, ...w(6, 10.5), 4.6, 5); cadre(-1, 1.2, ...w(6, 10.5), 5, 5.6); cadre(22.65, 23.6, ...w(7, 10.6), 4.2, 4.6); }
+          cadre(21, 23, -3, 3, 0, 2.6);
+        } else { const pr = Math.max(.7, vr * .8), pl = Math.max(2.4, pr + 1.9); for (const i of [-1, 1]) for (const j of [-1, 1]) { const [x, y] = loc(i * vL / 2, j * vl / 2); porte.push([circle(x, y, pl), 0, 6]); plots.push([x, y, pr]); } }
+      }
+    }
     // bouton poussoir dans le couvercle : trou pour la tige, creux si elle est courte, deux murs autour du corps
     let btn = null, btnNon = ''; const bT = 2.4, bc = +o.btnC, bh = +o.btnH, tige = +o.btnT - bh, bp = Math.round(Math.min(bT, Math.max(.8, Math.floor((tige - 1) * 5 + 1e-6) / 5)) * 10) / 10, bm = Math.max(1.5, bh - (bT - bp)), bA = bc / 2 + 1.8, bB = bc / 2 + .4, btnBesoin = Math.ceil(o.black + .8 + 4 + bm + bT);
     if (o.btn) {
@@ -624,7 +655,7 @@ const Enseigne = (() => {
         const loin = (x, y, X, Y, a, b) => Math.abs(x - X) > a + bA + 1.5 || Math.abs(y - Y) > b + bB + 1.5;
         for (let y = q[1] + bB; y <= q[3] - bB; y += 1.5) for (let x = q[0] + bA; x <= q[2] - bA; x += 1.5) {
           const c = y - q[1] + pd * Math.abs(x - but); if (c >= s || (cable && !loin(x, y, cable[0], cable[1], cable[2], cable[2]))) continue;
-          if (vis && !(vis.ou === 'socle' ? loin(x, y, vis.x, vis.y, vL / 2 + vR + 2, o.wall + 16) : loin(x, y, vis.x, vis.y, vL / 2 + 3, vl / 2 + 3))) continue;
+          if (vis && !(vis.ou === 'support' ? x + bA + 1.5 < Math.min(vis.b[0], vis.f[0]) || x - bA - 1.5 > Math.max(vis.b[2], vis.f[2]) || y + bB + 1.5 < Math.min(vis.b[1], vis.f[1]) || y - bB - 1.5 > Math.max(vis.b[3], vis.f[3]) : vis.ou === 'socle' ? loin(x, y, vis.x, vis.y, vL / 2 + vR + 2, o.wall + 16) : loin(x, y, vis.x, vis.y, vL / 2 + 3, vl / 2 + 3))) continue;
           if (n > 1 && paths.some(p => p.some(r => Math.abs(r[0] - x) < bA + 4))) continue;
           if (big(diff(toC([bx(x - bA, y - bB, x + bA, y + bB)]), zone), .02).length) continue; s = c; btn = { x, y, t: [x, y, +o.btnD / 2 + .25] };
         }
@@ -641,14 +672,49 @@ const Enseigne = (() => {
       const xs = p.map(q => q[0]), m = (Math.min(...xs) + Math.max(...xs)) / 2; let best = null, bs = 1e9;
       const pts = [...cP, ...cA, ...cB].flatMap(c => c.L.pts.map((a, i, q) => [a, q[(i + 1) % q.length]]));
       const lo = bO[2] - lim * (n - 1), hi = bO[0] + lim * (n - 1);
-      for (let d = 14; d < 90; d += 1) for (const s of [1, -1]) { const x = m + s * d; if (n === 2 && (x < lo || x > hi)) continue; if (d >= bs || (vis && Math.abs(vis.x - x) < vL / 2 + vR + 3) || (btn && Math.abs(btn.x - x) < bA + 2) || (cable && Math.abs(cable[0] - x) < cable[2] + 2)) continue; if (pts.some(([a, e]) => Math.min(a[0], e[0]) - .4 < x && Math.max(a[0], e[0]) + .4 > x && Math.abs(e[0] - a[0]) < .3 * Math.hypot(e[0] - a[0], e[1] - a[1]))) continue; bs = d; best = x; }
+      for (let d = 14; d < 90; d += 1) for (const s of [1, -1]) { const x = m + s * d; if (n === 2 && (x < lo || x > hi)) continue; if (d >= bs || (vis && (vis.b ? x > vis.b[0] - 2 && x < vis.b[2] + 2 : Math.abs(vis.x - x) < vL / 2 + vR + 3)) || (btn && Math.abs(btn.x - x) < bA + 2) || (cable && Math.abs(cable[0] - x) < cable[2] + 2)) continue; if (pts.some(([a, e]) => Math.min(a[0], e[0]) - .4 < x && Math.max(a[0], e[0]) + .4 > x && Math.abs(e[0] - a[0]) < .3 * Math.hypot(e[0] - a[0], e[1] - a[1]))) continue; bs = d; best = x; }
       return best ?? (cable && Math.abs(cable[0] - m) < cable[2] + 3 ? cable[0] + cable[2] + 3 : m) + nudge;
     });
     if (btn && lidX.some(x => Math.abs(btn.x - x) < bA + 1)) { holes.splice(holes.indexOf(btn.t), 1); btn = null; btnNon = 'place'; }
-    const cH = holes.filter((h, i) => (cable && !i) || vis?.trous?.includes(h) || h === btn?.t || lidX.every(x => Math.abs(h[0] - x) > h[2] + 1)).map(h => ({ g: 'H', L: circle(...h) }));
+    // rayon à peine retouché pour qu'un cercle ne frôle ni un sommet ni un bord (sinon : éclats de quelques centièmes)
+    const net = (x, y, r0, cv) => {
+      const seg = cv.flatMap(c => c.L.segs).filter(s => s.c ? Math.abs(Math.hypot(s.c[0] - x, s.c[1] - y)) < s.r + r0 + 1 : dseg2([x, y], s.a, s.b) < r0 + 1), rase = r => seg.some(s => { if (Math.abs(Math.hypot(s.a[0] - x, s.a[1] - y) - r) < .09) return true; if (s.c) { const D = Math.hypot(s.c[0] - x, s.c[1] - y); return Math.abs(D - s.r - r) < .05 || Math.abs(Math.abs(s.r - r) - D) < .05; } const l = dseg2([x, y], s.a, s.b); return Math.abs(l - r) < .05 && l < Math.min(Math.hypot(s.a[0] - x, s.a[1] - y), Math.hypot(s.b[0] - x, s.b[1] - y)) - 1e-6; });
+      for (let k = 0; k < 14; k++) for (const e of k ? [k * .045, -k * .045] : [0]) if (!rase(r0 + e)) return r0 + e; return r0;
+    };
+    const dseg2 = (p, a, b) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * u + (p[1] - a[1]) * v) / (u * u + v * v || 1))); return Math.hypot(p[0] - a[0] - t * u, p[1] - a[1] - t * v); };
+    // vis du couvercle : plots accrochés à la paroi du corps, répartis sur tout le tour
+    const rb = 3.8, fixes = []; let fixeNon = '';
+    const gene = (x, y, m) => (vis?.b && [vis.b, vis.f].some(b => x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m)) || (btn && Math.abs(btn.x - x) < bA + m && Math.abs(btn.y - y) < bB + m) || (cable && Math.hypot(cable[0] - x, cable[1] - y) < cable[2] + m);
+    if (o.fixe) {
+      const tete = offset(P, -3.35), murs = C0.flatMap(p => p.map((a, i) => [a, p[(i + 1) % p.length]])), cand = [];
+      for (const p of offset(C0, -2.4)) { let r = 0; for (let i = 0; i < p.length; i++) { const a = p[i], e = p[(i + 1) % p.length], l = Math.hypot(e.X - a.X, e.Y - a.Y) / S; for (; r <= l; r += 1.5) { const x = (a.X + (e.X - a.X) * r / l) / S, y = (a.Y + (e.Y - a.Y) * r / l) / S; if (!l || gene(x, y, rb + 1) || paths.some(p => p.some(q => Math.hypot(q[0] - x, q[1] - y) < 12)) || lidX.some(v => Math.abs(v - x) < 6) || rowHits(tete, y).filter(h => h < x).length % 2 === 0) continue; if (vis?.ou === 'socle' && Math.abs(x - vis.x) < vL / 2 + vR + rb + 2 && y < vis.y + o.wall + 16) continue; cand.push([x, y, rowHits(lit, y).filter(h => h < x).length % 2 ? 14 : 0]); } r -= l; } }
+      for (let i = 0; i < n; i++) {
+        const a = i ? lidX[i - 1] : -1e9, b = i < n - 1 ? lidX[i] : 1e9, l = cand.filter(c => c[0] > a && c[0] < b), k = Math.min(6, Math.max(l.length > 60 ? 4 : 2, Math.round(l.length * 1.5 / 110))), pris = []; if (!l.length) continue;
+        pris.push(l.reduce((m, c) => c[0] + c[2] < m[0] + m[2] ? c : m)); while (pris.length < k) { let m = null, s = 13; for (const c of l) { const v = Math.min(...pris.map(p => Math.hypot(p[0] - c[0], p[1] - c[1]))) - c[2]; if (v > s) { s = v; m = c; } } if (!m) break; pris.push(m); }
+        for (const [x, y] of pris) { let d = 1e9, nx = 0, ny = 1; for (const [p, q] of murs) { const X = x * S, Y = y * S, u = q.X - p.X, v = q.Y - p.Y, t = Math.max(0, Math.min(1, ((X - p.X) * u + (Y - p.Y) * v) / (u * u + v * v || 1))), e = Math.hypot(X - p.X - t * u, Y - p.Y - t * v) / S; if (e < d && e > .01) { d = e; nx = (x - (p.X + t * u) / S) / e; ny = (y - (p.Y + t * v) / S) / e; } } const j = paths.filter(p => { const h = p.reduce((m, q) => Math.abs(q[1] - y) < Math.abs(m[1] - y) ? q : m); return h[0] < x; }).length; fixes.push({ x: x + .0043, y: y + .0037, nx, ny, d, i, j }); }
+      }
+      if (fixes.length < 2) { fixes.length = 0; fixeNon = 'place'; }
+    }
+    // ruban LED : des lignes guidées par deux petites nervures, coupées sur les repères (60 LED par mètre)
+    const bandes = []; if (o.guides) {
+      const q = bounds(S2), libre = grille(offset(S2, -1)), haut = q[3] - q[1], T = 1000 / 60, occupe = (x, y) => { const X0 = x - .5, X1 = x + .5, Y0 = y - 6.4, Y1 = y + 6.4, rec = (b, m) => b && X1 > b[0] - m && X0 < b[2] + m && Y1 > b[1] - m && Y0 < b[3] + m, rond = (u, v, r) => Math.hypot(Math.max(0, Math.abs(u - x) - .5), Math.max(0, Math.abs(v - y) - 6.4)) < r; return rec(vis?.b, .8) || (vis?.b && vis.fiche && rec(vis.f, .2)) || (btn && rec([btn.x - bA, btn.y - bB, btn.x + bA, btn.y + bB], 1)) || (cable && rond(cable[0], cable[1], cable[2] + .8)) || fixes.some(f => rond(f.x, f.y, rb + 1)) || lidX.some(v => Math.abs(v - x) < 2.5); };
+      // la plus longue ligne possible d'abord, en partant du bas, puis on comble les places restantes
+      const utile = haut - 13, nr = Math.max(1, Math.round(utile / 16)), ecart = Math.min(17.5, Math.max(14.5, utile / nr)), X = Math.floor(q[0]), nx = Math.ceil(q[2]) + 3 - X, ys = []; for (let y = q[1] + 6.5; y <= q[3] - 6.4; y += 1.5) ys.push(y);
+      const permis = ys.map(y => Uint8Array.from({ length: nx }, (_, i) => libre(X + i - .5, y - 6.4, X + i + .5, y + 6.4) && !occupe(X + i, y) ? 1 : 0));
+      for (let tour = 0, court = false; tour < 60; tour++) {
+        const l = []; ys.forEach((y, k) => { let a = -1; for (let i = 0; i < nx; i++) { if (permis[k][i] && a < 0) a = i; if (a >= 0 && !permis[k][i]) { const L = i - a, m = Math.floor((L - .6) / T); if (m > (court ? 1 : 2)) { const g = X + a - .5 + (L - m * T) / 2; l.push({ x0: g, x1: g + m * T, y, n: m }); } a = -1; } } });
+        if (!l.length) { if (court || bandes.reduce((s, b) => s + b.n, 0) >= 9) break; court = true; continue; } const max = Math.max(...l.map(b => b.n)), b = l.filter(b => b.n >= max * .8).reduce((m, b) => b.y < m.y - .1 || Math.abs(b.y - m.y) < .1 && b.n > m.n ? b : m); bandes.push(b);
+        ys.forEach((y, k) => { const d = Math.abs(y - b.y); if (d < ecart - .8) permis[k].fill(0, Math.max(0, Math.floor(b.x0 - X - (d < 13 ? 3 : 0))), Math.min(nx, Math.ceil(b.x1 - X + (d < 13 ? 4 : 0)))); });
+      }
+      bandes.sort((a, b) => Math.abs(a.y - b.y) > 3 ? a.y - b.y : a.x0 - b.x0);
+      for (const b of bandes) b.i = lidX.filter(x => x < b.x0).length;
+    }
+    if (vis?.b || fixes.length || bandes.length) for (let k = holes.length - 1; k >= 0; k--) { const [x, y, r] = holes[k]; if (r === 1.6 && ((vis?.b && x > vis.b[0] - 2.2 && x < vis.b[2] + 2.2 && y > vis.b[1] - 2.2 && y < vis.b[3] + 2.2) || fixes.some(f => Math.hypot(f.x - x, f.y - y) < rb + 2.6) || bandes.some(b => x > b.x0 - 2 && x < b.x1 + 2 && Math.abs(b.y - y) < 8.4))) holes.splice(k, 1); }
+    for (const f of fixes) holes.push(f.t = [f.x, f.y, 1.7]);
+    const cH = holes.filter((h, i) => (cable && !i) || vis?.trous?.includes(h) || h === btn?.t || fixes.some(f => f.t === h) || lidX.every(x => Math.abs(h[0] - x) > h[2] + 1)).map(h => ({ g: 'H', L: circle(...h) }));
     tape = null;
     const H = o.depth, a = o.black, w = o.black + .8, tl = 2.4, hs = 6, zT = H - tl - hs - .5, rd = v => Math.round(v * 1e4) / 1e4;
-    const D = { miss, lost, width, height: bO[3] - bO[1], depth: H, bounds: bO, cable: !!cable, trouCable: cable ? cable[2] * 2 : 0, vis: vis ? vis.ou : '', visNon, btn: !!btn, btnNon, btnBesoin, btnSort: Math.round((tige - bp) * 10) / 10, btnXY: btn && [btn.x, btn.y, lidX.filter(x => x < btn.x).length], visBesoin: Math.ceil(o.black + .8 + 2 * vR + .7 + vl + 2.4), pieces: O.length, n, litCut, keys: 0, ok: true, parts: [], area: S2.reduce((s, p) => s + area(p), 0) };
+    const D = { miss, lost, width, height: bO[3] - bO[1], depth: H, bounds: bO, cable: !!cable, trouCable: cable ? cable[2] * 2 : 0, vis: vis ? vis.ou : '', visNon, btn: !!btn, btnNon, btnBesoin, btnSort: Math.round((tige - bp) * 10) / 10, btnXY: btn && [btn.x, btn.y, lidX.filter(x => x < btn.x).length], visBesoin: Math.ceil(o.black + .8 + 2 * vR + .7 + vl + 2.4), pieces: O.length, n, fixes: fixes.length, fixeNon, bandes, carte: vis?.ou === 'support' ? { x: vis.x, y: vis.y, d: vis.d, clip: vis.clip, i: lidX.filter(x => x < vis.x).length, fiche: vis.fiche } : null, litCut, keys: 0, ok: true, parts: [], area: S2.reduce((s, p) => s + area(p), 0) };
     const steps = Math.round(w / .2), sh2 = rd((steps - 1) * .2);
     const cuts = (s, tag, i, dx) => ({ g: tag, L: leftOf(paths[i], dx + s), cut: true });
     const keyAt = [];
@@ -684,10 +750,13 @@ const Enseigne = (() => {
       mine.forEach((q, j) => { for (let m = 0; m <= 8; m++) ext.push({ g: `b${j}_${m}`, L: rect(q, m), cut: true }); ext.push({ g: 'K', L: bow(q, 0), cut: true }); });
       const zs = [w]; if (mine.length) { for (let m = 0; m <= 8; m++) if (zC + m > w + .01) zs.push(rd(zC + m)); zs.push(zS, zT); } zs.push(rd(H - tl));
       const ici = vis?.ou === 'socle' && basX.filter(x => x < vis.x).length === i; if (ici) { for (const z of vz) if (zs.every(y => Math.abs(y - z) > .02)) zs.push(z); zs.sort((p, q) => p - q); }
-      for (let j = 0; j + 1 < zs.length; j++) { const z0 = zs[j], z1 = zs[j + 1], m = mine.length && z0 < zT - .01 && z0 >= zC - .01 ? Math.min(8, Math.floor(z0 - zC + .01)) : mine.length && z0 < zT - .01 && z0 > zC - 1 && zC + 0 > w ? -1 : mine.length && z0 < zC ? -1 : -1, slot = mine.length && z0 >= zS - .01 && z1 <= zT + .01, trou = ici ? perce(z0, z1) : null; bl.push({ z0, z1, f: q => fz(q) && q('O') && !(trou && trou(q)) && (!q('C') || (m >= 0 && mine.some((_, j) => q(`b${j}_${m}`)))) && !(slot && q('K')) }); }
+      const cone0 = [...cO, ...cC, ...cR, ...cL], fi = fixes.filter(f => f.j === i), cone = [], NC = 16, zh = rd(H - tl - 12), zp = rd(H - tl - 11); // plot de vis : un cône à 45° part de la paroi, sans support
+      if (fi.length) { for (let k = 0; k <= NC; k++) { const z = rd(zh - (NC - k) * .4); if (z > w + .05 && zs.every(y => Math.abs(y - z) > .02)) zs.push(z); } if (zp > w + .05 && zs.every(y => Math.abs(y - zp) > .02)) zs.push(zp); zs.sort((p, q) => p - q);
+        for (const f of fi) { for (let k = 0; k <= NC; k++) { const t = k / NC, e = (f.d + .05) * (t - 1), u = f.x + f.nx * e + k * .0007, v = f.y + f.ny * e - k * .0004; cone.push({ g: `c${k}`, L: circle(u, v, net(u, v, .3013 + (rb - .3) * t, cone0)), cut: true }); } cone.push({ g: 'p', L: circle(f.x, f.y, 1.25), cut: true }); } }
+      for (let j = 0; j + 1 < zs.length; j++) { const z0 = zs[j], z1 = zs[j + 1], m = mine.length && z0 < zT - .01 && z0 >= zC - .01 ? Math.min(8, Math.floor(z0 - zC + .01)) : mine.length && z0 < zT - .01 && z0 > zC - 1 && zC + 0 > w ? -1 : mine.length && z0 < zC ? -1 : -1, slot = mine.length && z0 >= zS - .01 && z1 <= zT + .01, trou = ici ? perce(z0, z1) : null, ck = fi.length && z0 > zh - NC * .4 - .01 ? `c${z0 > zh - .01 ? NC : Math.min(NC, Math.round((z0 - zh) / .4 - .3) + NC)}` : '', av = fi.length && z0 > zp - .01; bl.push({ z0, z1, f: q => fz(q) && q('O') && !(av && q('p')) && !(trou && trou(q)) && (!q('C') || (ck && q(ck)) || (m >= 0 && mine.some((_, j) => q(`b${j}_${m}`)))) && !(slot && q('K')) }); }
       bl.push({ z0: rd(H - tl), z1: H, f: q => fz(q) && q('O') && !q('R') });
       const no = n > 1 ? ` ${i + 1}` : '';
-      D.parts.push({ kind: 'black', i, name: `Corps${no} noir`, ...make([...black, ...kv, ...ext, ...(ici ? vc : [])], bl) }, { kind: 'white', i, name: `Corps${no} facade`, ...make([...white, ...kv.filter(c => c.g[1] !== 'z')], wl) });
+      D.parts.push({ kind: 'black', i, name: `Corps${no} noir`, ...make([...black, ...kv, ...ext, ...(ici ? vc : []), ...cone], bl) }, { kind: 'white', i, name: `Corps${no} facade`, ...make([...white, ...kv.filter(c => c.g[1] !== 'z')], wl) });
       for (const k of noms) { const t = { kind: 'teinte', c: k, i, name: `Corps${no} couleur ${k}`, ...make([...cL, ...kv.filter(c => c.g[1] !== 'z')], front.filter(([z0]) => z0 <= a - .01).map(([z0, z1, f]) => ({ z0, z1, f: q => f(q) && q('L' + k) }))) }; if (t.B.vol > .5) D.parts.push(t); }
       const lv = [], strip = x => polyline([[x, bO[1] - 40], [x, bO[3] + 40], [-3000, bO[3] + 40], [-3000, bO[1] - 40]]);
       if (Rr) lv.push({ g: 'r', L: strip(lidX[i] - .05), cut: true }); if (L) lv.push({ g: 'l', L: strip(lidX[i - 1] + .05), cut: true });
@@ -695,14 +764,23 @@ const Enseigne = (() => {
       const fl = q => (!Rr || q('r')) && (!L || !q('l'));
       const ab = btn && lidX.filter(x => x < btn.x).length === i, re = (x0, y0, x1, y1, g) => ({ g, L: polyline([[btn.x + x0, btn.y + y0], [btn.x + x1, btn.y + y0], [btn.x + x1, btn.y + y1], [btn.x + x0, btn.y + y1]]), cut: true });
       const cM = ab ? [re(-bA, -bc / 2, -bc / 2 - .2, bc / 2, 'M'), re(bc / 2 + .2, -bc / 2, bA, bc / 2, 'M'), ...(bp < bT ? [re(-bc / 2 - .15, -bc / 2 - .15, bc / 2 + .15, bc / 2 + .15, 'U')] : [])] : [];
-      const zl = [rd(H - tl - hs), rd(H - tl)], zm = rd(H - tl - bm), lay = []; if (ab && zl.every(z => Math.abs(z - zm) > .02)) zl.push(zm); zl.sort((a, b) => a - b);
-      for (let j = 0; j + 1 < zl.length; j++) { const bord = zl[j] > H - tl - hs - .01, mur = ab && zl[j] > zm - .01; lay.push({ z0: zl[j], z1: zl[j + 1], f: q => fl(q) && ((bord && q('A') && !q('B') && !(enc.length && q('N'))) || (mur && q('M'))) }); }
-      if (ab && bp < bT) lay.push({ z0: rd(H - tl), z1: rd(H - bp), f: q => fl(q) && q('P') && !q('H') && !q('U') }, { z0: rd(H - bp), z1: H, f: q => fl(q) && q('P') && !q('H') }); else lay.push({ z0: rd(H - tl), z1: H, f: q => fl(q) && q('P') && !q('H') });
-      D.parts.push({ kind: 'lid', i, name: `Couvercle${no}`, ...make([...cP, ...cA, ...cB, ...cH, ...lv, ...enc, ...cM], lay) });
+      // couches du couvercle, du dedans vers le dehors
+      const fl2 = fixes.filter(f => f.i === i), moi = vis?.ou === 'support' && lidX.filter(x => x < vis.x).length === i, lp = [], cF = [];
+      if (moi) porte.forEach(([L, h0, h1], k) => { cF.push({ g: `s${k}`, L, cut: true }); lp.push([`s${k}`, rd(H - tl - h1), rd(H - tl - h0)]); }); if (moi) for (const c of plots) cF.push({ g: 't', L: circle(...c), cut: true });
+      bandes.filter(b => b.i === i).forEach((b, k) => [-1, 1].forEach((s, j) => { const y0 = b.y + (s > 0 ? 5.25 : -6.15), g = `g${k}_${j}`, e = .0091 * (k + 1); cF.push({ g, L: polyline([[b.x0 + e, y0 + e], [b.x1 + e, y0 + e], [b.x1 + e, y0 + .9 + e], [b.x0 + e, y0 + .9 + e]]), cut: true }); lp.push([g, rd(H - tl - 1), rd(H - tl)]); }));
+      for (const f of fl2) { cF.push({ g: 'n', L: circle(f.x, f.y, net(f.x, f.y, rb + .5, [...cP, ...cA, ...cB])), cut: true }); for (let k = 0; k < 7; k++) cF.push({ g: `f${k}`, L: circle(f.x, f.y, 1.85 + k * .22), cut: true }); }
+      const zt = rd(H - tl), zm = rd(H - tl - bm), zl = [rd(H - tl - hs), zt, H], lay = [], met = z => { if (z > zl[0] - .001 && z < H && zl.every(y => Math.abs(y - z) > .02)) zl.push(z); };
+      if (ab) { met(zm); if (bp < bT) met(rd(H - bp)); } for (const [, z0, z1] of lp) { met(z0); met(z1); } if (moi && plots.length) met(rd(zt + 1)); if (fl2.length) for (let k = 0; k < 7; k++) met(rd(H - 1.4 + k * .2)); zl.sort((a, b) => a - b);
+      for (let j = 0; j + 1 < zl.length; j++) {
+        const z0 = zl[j], z1 = zl[j + 1], m = (z0 + z1) / 2;
+        if (m < zt) { const mur = ab && m > zm, tg = lp.filter(l => l[1] < m && l[2] > m).map(l => l[0]); lay.push({ z0, z1, f: q => fl(q) && ((q('A') && !q('B') && !(enc.length && q('N')) && !(fl2.length && q('n'))) || (mur && q('M')) || (tg.some(t => q(t)) && !(plots.length && q('t')))) }); }
+        else { const creux = ab && bp < bT && m < H - bp, av = moi && plots.length && m < zt + 1, k = fl2.length ? Math.floor((m - (H - 1.4)) / .2) : -1; lay.push({ z0, z1, f: q => fl(q) && q('P') && !q('H') && !(creux && q('U')) && !(av && q('t')) && !(k >= 0 && q(`f${k}`)) }); }
+      }
+      D.parts.push({ kind: 'lid', i, name: `Couvercle${no}`, ...make([...cP, ...cA, ...cB, ...cH, ...lv, ...enc, ...cM, ...cF], lay) });
     }
     keyAt.forEach((q, j) => D.parts.push({ kind: 'key', i: q.i, name: `Cle ${j + 1}`, ...make([{ g: 'K', L: bow(q, .1) }], [{ z0: zS, z1: rd(zT - .3), f: q => q('K') }]) }));
     const vol = t => D.parts.filter(p => t.includes(p.kind)).reduce((s, p) => s + p.B.vol, 0) / 1000;
-    D.cm3 = { body: vol(['black', 'lid', 'key']), white: vol(['white', 'teinte']) }; D.nt = noms.length; D.conseil = conseil; D.H = H; D.w = w; D.lidX = lidX; D.paths = paths;
+    D.cm3 = { body: vol(['black', 'lid', 'key']), white: vol(['white', 'teinte']) }; D.nt = noms.length; D.leds = bandes.reduce((s, b) => s + b.n, 0); D.conseil = conseil; D.H = H; D.w = w; D.lidX = lidX; D.paths = paths;
     D.maxPart = Math.max(...D.parts.map(p => p.B.box[2] - p.B.box[0]));
     return D;
   }
@@ -720,7 +798,7 @@ const Enseigne = (() => {
     }
     // une arête longue face à plusieurs arêtes courtes : on recoupe le triangle sur les sommets du voisin
     let reste = 0;
-    for (let tour = 0; tour < 6; tour++) {
+    for (let tour = 0; tour < 16; tour++) {
       const cle = (a, b) => a * 4194304 + b, n = new Map(); for (const [a, b, c] of t) for (const [i, j] of [[a, b], [b, c], [c, a]]) n.set(cle(i, j), (n.get(cle(i, j)) || 0) + 1);
       const libre = (i, j) => (n.get(cle(i, j)) || 0) > (n.get(cle(j, i)) || 0), bord = new Set(); t.forEach(([a, b, c]) => { for (const [i, j] of [[a, b], [b, c], [c, a]]) if (libre(i, j)) { bord.add(i); bord.add(j); } }); reste = bord.size; if (!reste) break;
       const vert = new Map(), plan = new Map(), met = (m, k, i) => { if (!m.has(k)) m.set(k, []); m.get(k).push(i); }; for (const i of bord) { met(vert, `${v[i][0].toFixed(3)},${v[i][1].toFixed(3)}`, i); met(plan, v[i][2].toFixed(3), i); }
@@ -736,10 +814,13 @@ const Enseigne = (() => {
   const FACE = new Set(['black', 'white', 'teinte']); // imprimées ensemble
   // Pièces à plat, façade contre le plateau ; le bas de l'enseigne est tourné vers l'arrière pour y cacher la couture
   function pieces(d, tri) {
+    const a = aplat(d, tri, 1); if (a.every(p => p.ok)) return a; const b = aplat(d, tri, -1); return b.every(p => p.ok) ? b : a; // sinon, tout tourné d'un demi-tour
+  }
+  function aplat(d, tri, s) {
     const rd = v => Math.round(v * 1e4) / 1e4;
     return d.parts.map(p => {
       const flip = !FACE.has(p.kind), z0 = p.layers[0].z0, z1 = p.layers[p.layers.length - 1].z1;
-      const layers = flip ? [...p.layers].reverse().map(l => ({ ...l, z0: rd(z1 - l.z1), z1: rd(z1 - l.z0) })) : p.layers, B = build({ curves: p.curves.map(c => ({ ...c, L: xform(c.L, 1, flip ? 1 : -1) })), layers }), m = solide(B, tri);
+      const layers = flip ? [...p.layers].reverse().map(l => ({ ...l, z0: rd(z1 - l.z1), z1: rd(z1 - l.z0) })) : p.layers, B = build({ curves: p.curves.map(c => ({ ...c, L: xform(c.L, s, flip ? s : -s) })), layers }), m = solide(B, tri);
       return { kind: p.kind, c: p.c || 0, i: p.i, nom: p.name, ok: B.ok && m.ferme, v: m.v, t: m.t };
     });
   }

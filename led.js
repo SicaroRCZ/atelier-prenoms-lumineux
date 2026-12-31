@@ -18,8 +18,9 @@ export const LED = { ledCarte: 'c3', ledPin: 4, ledBtn: -1, ledN: 0, ledRang: 0,
 const borne = (v, a, b) => Math.min(b, Math.max(a, v)), ascii = t => String(t).normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '').trim();
 
 // réglages complets, une fois les valeurs automatiques remplacées
-export function config(s, metres, largeur) {
-  const n = s.ledN || borne(Math.round((metres || .7) * 60), 1, 600), rang = s.ledRang || borne(Math.round((metres || .7) * 1000 / Math.max(60, (largeur || 200) - 20)), 1, 12);
+export function config(s, metres, largeur, bandes = []) {
+  const pose = bandes.reduce((a, b) => a + b.n, 0), etages = bandes.reduce((l, b) => l.some(y => Math.abs(y - b.y) < 7) ? l : [...l, b.y], []).length;
+  const n = s.ledN || pose || borne(Math.round((metres || .7) * 60), 1, 600), rang = s.ledRang || etages || borne(Math.round((metres || .7) * 1000 / Math.max(60, (largeur || 200) - 20)), 1, 12);
   const suite = String(s.ledSuite || '').split(',').filter(Boolean).map(Number).filter(v => EFFETS[v]).slice(0, 20), enchaine = suite.length > 1;
   const auto = s.light === 'rgb' ? 4 : { breathe: 2, flow: 3, chase: 6, twinkle: 8 }[s.anim] ?? (s.light === 'grad' ? 1 : 0);
   const EFFET = enchaine ? suite[0] : s.ledEff < 0 ? auto : s.ledEff, mini = Math.max(...(enchaine ? suite : [EFFET]).map(v => EFFETS[v][1]));

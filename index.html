@@ -66,9 +66,10 @@
 <p id="dim"></p><p class="note" id="fit"></p><div id="r-taille"></div>
 <div id="cut" hidden><p id="cutmsg"></p><button class="b" id="shrink"></button></div>
 <label for="bed" class="g"><h2>Ton imprimante</h2><select id="bed"><option value="330">Bambu Lab A2L, 330 × 320 mm</option><option value="256">Plateau 256 × 256 mm (A1, P1, P2, X1)</option><option value="180">Plateau 180 × 180 mm (A1 mini)</option><option value="220">Plateau 220 × 220 mm</option><option value="300">Plateau 300 × 300 mm</option><option value="350">Plateau 350 × 350 mm</option></select></label>
-<h2>Fixer l'ESP32</h2><p class="note">Quatre trous de vis pour tenir la carte dans l'enseigne.</p>
-<div class="seg" id="vis"><button data-s="socle">Socle, en bas</button><button data-s="couvercle">Couvercle</button><button data-s="">Aucun trou</button></div>
-<div class="g" id="visbox"><label for="viscarte" class="g">Ma carte<select id="viscarte"><option value="47,23,3.2">ESP32 DevKit 30 broches, vis M3</option><option value="22,12,3.2">ESP32-C3 Super Mini, sans trous : 2 colliers</option><option value="">Mes mesures</option></select></label>
+<div class="g" id="fixebox"><h2>Couvercle</h2><label class="c"><input type="checkbox" id="i-fixe">Visser le couvercle au corps</label><label class="c"><input type="checkbox" id="i-guides">Guides pour coller le ruban LED droit</label><p class="note" id="fixemsg" role="status"></p><button class="b" id="fixevoir">Voir l'intérieur du couvercle</button></div>
+<h2>Fixer l'ESP32</h2><p class="note" id="visnote"></p>
+<div class="seg" id="vis"><button data-s="support">Sur le couvercle</button><button data-s="socle">Socle, en bas</button><button data-s="couvercle">Couvercle</button><button data-s="">Aucun</button></div>
+<div class="g" id="visbox"><label for="viscarte" class="g">Ma carte<select id="viscarte"><option value="47,23,3.2">ESP32 DevKit 30 broches, vis M3</option><option value="22,12,3.2">ESP32-C3 Super Mini, sans trous</option><option value="">Mes mesures</option></select></label>
 <div class="n"><label for="visL">Écart entre les trous, en longueur<small>De centre à centre, le long de l'enseigne.</small></label><input id="visL" inputmode="decimal"></div>
 <div class="n"><label for="visl">Écart entre les trous, en largeur<small>De centre à centre, de l'avant vers l'arrière.</small></label><input id="visl" inputmode="decimal"></div>
 <div class="n"><label for="visd">Diamètre des trous<small>M2 : 2,2 mm. M2,5 : 2,7 mm. M3 : 3,2 mm.</small></label><input id="visd" inputmode="decimal"></div></div>
@@ -138,7 +139,7 @@
 <button class="b main" id="ino">Exporter le code (.ino)</button><div class="two"><button class="b" id="codecopy">Copier le code</button><button class="b" id="codeback" hidden>Effacer mes modifications</button></div><p class="note" id="inomsg" role="status"></p>
 <h2>Le montage</h2><div class="seg" id="ledAlim"><button data-s="usb">Chargeur USB</button><button data-s="alim">Alimentation 5 V à part</button></div>
 <div id="schema"></div><h3>Ce qu'il te faut</h3><ul id="materiel"></ul>
-<h3>Étape par étape</h3><ol id="montage"></ol>
+<h3>Étape par étape</h3><ol id="montage"></ol><div id="rubanbox" hidden><h3>Où coller le ruban</h3><p class="note">Le couvercle vu de l'intérieur. Le point marque l'entrée DIN de chaque bande, les numéros donnent l'ordre.</p><div id="planled"></div></div>
 <h2>Mettre le code dans la carte</h2><p class="note">À faire sur un PC, avec un câble USB qui transmet les données. Branche la carte seule, avant de câbler le ruban.</p><ol id="flash"></ol>
 <details><summary>Ça ne marche pas ?</summary><div><ul id="aide"></ul></div></details>
 </section>

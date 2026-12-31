@@ -39,6 +39,6 @@ export function rendus(img) {
   return [['Conseillé', base, 'plein'], ['Inversé', inv, 'plein'], ['Tout allumé', tous, 'plein'], ['Contour', tous, 'contour'], ['Fond lumineux', tous, 'negatif']].filter(([, r, t]) => { const c = JSON.stringify([r, t]); if (vus.has(c) || !Object.values(r).includes('light')) return false; vus.add(c); return true; });
 }
 // état complet de l'atelier pour une création venue de la boutique : carte C3 tenue par des colliers
-export const etat = ({ mode, qty, s }) => ({ ...(mode === 'logo' ? LOGO : DEF), vis: 'socle', visL: 22, visl: 12, visd: 3.2, ledCarte: 'c3', ledPin: 4, ...s, ledBtn: s.btn ? 3 : -1, ledNom: s.name.replace(/["\\]/g, ''), qty: qty || 1, bed: 330 });
+export const etat = ({ mode, qty, s }) => ({ ...(mode === 'logo' ? LOGO : DEF), visL: 22, visl: 12, visd: 3.2, ledCarte: 'c3', ledPin: 4, ...s, ledBtn: s.btn ? 3 : -1, ledNom: s.name.replace(/["\\]/g, ''), qty: qty || 1, bed: 330 });
 // demande de dessin envoyée au calcul 3D
 export const dessin = (mode, s, art) => ({ type: 'dessin', texte: mode === 'logo' ? 'Logo' : s.name.trim().replace(/\s+/g, ' '), o: mode === 'logo' ? { ...s, src: '', art, symbol: '', under: false, spacing: 0, arc: 0, wave: 0, slant: 0, bulge: 0, taper: 0, rise: 0, bounce: 0 } : { ...s, src: '' } });

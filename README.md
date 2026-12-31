@@ -48,3 +48,8 @@ Les créations, les tarifs et les logos restent dans le navigateur. Rien n'est e
 `ventes.js` calcule le bénéfice de chaque commande payée, d'après les tarifs de l'étape Prix (gardés dans le navigateur). Il sert à l'onglet Ventes de l'atelier et à `commandes.html`.
 
 Design : police Mona Sans (`fonts/ui/mona.woff2`), bleu nuit `#13203f` et lumière `#ffe2a8`. Dans la boutique, l'interrupteur de l'aperçu change `data-theme` : `dark` allumée, `light` éteinte. Le sol de l'aperçu 3D suit la variable `--sol`.
+
+## Couvercle vissé et porteur (prénoms)
+
+- `vis: 'support'` : berceau de l'ESP32-C3 Super Mini (22 × 12) ou quatre plots vissés, sur la face intérieure du couvercle. `fixe` : plots de vis 3 × 12 mm dans le corps. `guides` : nervures pour le ruban, longueurs calées sur 60 LED/m.
+- Les logos gardent l'ancien montage (`LOGO` dans `catalogue.js`).

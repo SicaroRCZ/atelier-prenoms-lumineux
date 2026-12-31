@@ -25,20 +25,20 @@ export async function apercu(box, etat, raté) {
       if(fil.x>=0.)c=fil*(.45+.75*c);
       gl_FragColor=vec4(c*k,1.);
       #include <colorspace_fragment>
-    }` }), km = new T.MeshStandardMaterial({ color: '#c96f3b', roughness: .6 }), rouge = new T.MeshBasicMaterial({ color: '#ff3b2b' }), grp = new T.Group(); let items = []; sc.add(grp);
+    }` }), km = new T.MeshStandardMaterial({ color: '#c96f3b', roughness: .6 }), rouge = new T.MeshBasicMaterial({ color: '#ff3b2b' }), ruban = new T.MeshStandardMaterial({ color: '#e9edf5', roughness: .6 }), puce = new T.MeshStandardMaterial({ color: '#fff3c4', roughness: .4, emissive: '#5a4a18' }), carteM = new T.MeshStandardMaterial({ color: '#1f6b57', roughness: .5 }), metal = new T.MeshStandardMaterial({ color: '#c9ced8', roughness: .35, metalness: .4 }), puce2 = new T.MeshStandardMaterial({ color: '#14161c', roughness: .5 }), grp = new T.Group(); let items = []; sc.add(grp);
   // façade en couleurs : la même lumière, vue à travers une bobine teintée
   const teintes = {}, teinte = c => { const t = teintes[c] ||= [new T.ShaderMaterial({ uniforms: { ...U, fil: { value: new T.Vector3() } }, vertexShader: lm.vertexShader, fragmentShader: lm.fragmentShader }), new T.MeshStandardMaterial({ roughness: .55 })], k = new T.Color((bob || [])[c - 1] || '#ffffff'); t[0].uniforms.fil.value.set(k.r, k.g, k.b); t[1].color.copy(k); return t; };
   const force = .42; // clarté du halo sur le sol
   const still = matchMedia('(prefers-reduced-motion:reduce)');
   const tint = () => { U.a.value.set(s.glowc); U.b.value.set(s.glow2); U.mode.value = { uni: 0, grad: 1, rgb: 2 }[s.light] || 0; U.an.value = bande ? 5 : still.matches ? 0 : { breathe: 1, flow: 2, chase: 3, twinkle: 4 }[s.anim] || 0; U.x0.value = d.bounds[0]; U.w.value = d.width; };
-  const VW = { front: [-.42, .2, 0], open: [2.55, .32, 1], back: [2.75, .03, 0], split: [2.7, .5, 1], dessous: [-.35, -.85, 0] }; const lampe = new T.DirectionalLight(0xffffff, 0); lampe.position.set(120, -300, 160); sc.add(lampe); let yaw = -.42, pit = .2, ex = 0, goal = null, d = null, queued = 0;
+  const VW = { front: [-.42, .2, 0], open: [2.55, .32, 1], back: [2.75, .03, 0], split: [2.7, .5, 1], dessous: [-.35, -.85, 0], couv: [-.3, .5, 0] }; const lampe = new T.DirectionalLight(0xffffff, 0); lampe.position.set(120, -300, 160); sc.add(lampe); let yaw = -.42, pit = .2, ex = 0, goal = null, d = null, queued = 0;
   let zoom = 1;
   const peintBande = () => { const l = bande(), n = l.length, m = [0, 0, 0]; for (let i = 0; i < 128; i++) { const q = i / 127 * (n - 1), j = Math.floor(q), f = q - j, a = l[j], b = l[Math.min(n - 1, j + 1)]; for (let c = 0; c < 3; c++) { const v = a[c] + (b[c] - a[c]) * f; bandeD[i * 4 + c] = v; m[c] += v / 128; } } bandeT.needsUpdate = true; haloM.color.setRGB(...m.map(v => v / 255), T.SRGBColorSpace).multiplyScalar(on ? force : 0); };
   const frame = () => {
     queued = 0; ({ s, on, vue, bob } = etat());
     if (goal) { const k = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : .16; yaw += (goal[0] - yaw) * k; pit += (goal[1] - pit) * k; ex += (goal[2] - ex) * k; if (Math.abs(goal[0] - yaw) + Math.abs(goal[1] - pit) + Math.abs(goal[2] - ex) < .003) goal = null; else ask(); }
     if (d) {
-      const sp = vue === 'split' ? ex : 0; for (const m of items) { const { kind, i } = m.userData; m.position.x = sp * (i - (d.n - 1) / 2) * 45 + (kind === 'key' ? sp * 22 : 0); m.position.z = kind === 'lid' ? -ex * (s.depth * 1.2 + 25) : kind === 'key' ? -ex * (s.depth * .6) : 0; }
+      const sp = vue === 'split' ? ex : 0; for (const m of items) { const { kind, i } = m.userData; m.visible = vue !== 'couv' || kind === 'lid'; m.position.x = sp * (i - (d.n - 1) / 2) * 45 + (kind === 'key' ? sp * 22 : 0); m.position.z = kind === 'lid' ? -ex * (s.depth * 1.2 + 25) : kind === 'key' ? -ex * (s.depth * .6) : 0; }
       const asp = cam.aspect; let w = (d.width + sp * (d.n - 1) * 45) * (Math.abs(Math.cos(yaw))) + (d.depth + ex * 80) * Math.abs(Math.sin(yaw)), h = d.height + d.depth * .6, f = Math.tan(cam.fov * Math.PI / 360);
       let dist = Math.max(w / (2 * f * asp), h / (2 * f * .62)) * 1.12 + d.depth + d.width * .25 * Math.abs(Math.sin(yaw)); dist *= zoom;
       const cy = d.height * .42, cz = -d.depth / 2 - ex * 30;
@@ -56,6 +56,11 @@ export async function apercu(box, etat, raté) {
       if (n) {
         for (const m of items) { grp.remove(m); m.geometry.dispose(); }
         items = n.parts.map(p => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(p.nor, 3)); const m = new T.Mesh(g, p.kind === 'white' ? (on ? lm : wm) : p.kind === 'teinte' ? teinte(p.c)[on ? 0 : 1] : p.kind === 'key' ? km : bm); m.castShadow = true; m.receiveShadow = p.kind !== 'white' && p.kind !== 'teinte'; m.userData = p; grp.add(m); return m; }); tint();
+        { // ruban et carte, posés sur le couvercle
+          const fond = -(n.depth - 2.4), met = (g, x, y, z, m, i) => { g.translate(x, y, z); const q = new T.Mesh(g, m); q.userData = { kind: 'lid', i }; grp.add(q); items.push(q); };
+          for (const b of n.bandes || []) { met(new T.BoxGeometry(b.x1 - b.x0, 10, .4), (b.x0 + b.x1) / 2, b.y, fond + .25, ruban, b.i); for (let k = 0; k < b.n; k++) met(new T.BoxGeometry(5, 5, 1.6), b.x0 + (k + .5) * (b.x1 - b.x0) / b.n, b.y, fond + 1.2, puce, b.i); }
+          const c = n.carte; if (c) { const [e, f] = c.d, bo = (u, v, l, w, h, z, m) => met(new T.BoxGeometry(Math.abs(e) * l + Math.abs(f) * w, Math.abs(f) * l + Math.abs(e) * w, h), c.x + u * e - v * f, c.y + u * f + v * e, fond + z, m, c.i); if (c.clip) { bo(11.5, 0, 22.5, 18, 1.2, 3.3, carteM); bo(20.6, 0, 7.4, 9, 3.2, 5.5, metal); bo(9, 0, 5, 5, .9, 4.3, puce2); } else { bo(0, 0, s.visL + 5, s.visl + 5, 1.6, 6.9, carteM); bo(s.visL / 2 - .5, 0, 6, 8, 3, 9.2, metal); } }
+        }
         if (n.btnXY) { // le bouton, en rouge pour le repérer
           const [x, y, i] = n.btnXY, dos = -n.depth - n.btnSort, tige = s.btnT - s.btnH, pose = (g, z) => { g.translate(x, y, z); const m = new T.Mesh(g, rouge); m.userData = { kind: 'lid', i }; grp.add(m); items.push(m); };
           pose(new T.CylinderGeometry(s.btnD / 2, s.btnD / 2, tige, 32).rotateX(Math.PI / 2), dos + tige / 2); pose(new T.BoxGeometry(s.btnC, s.btnC, s.btnH), dos + tige + s.btnH / 2);
