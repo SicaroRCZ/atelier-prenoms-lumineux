@@ -60,7 +60,7 @@ export async function apercu(box, etat, raté) {
         { // ruban et carte, posés sur le couvercle
           const fond = -(n.depth - 2.4), met = (g, x, y, z, m, i) => { g.translate(x, y, z); const q = new T.Mesh(g, m); q.userData = { kind: 'lid', i }; grp.add(q); items.push(q); };
           for (const b of n.bandes || []) { met(new T.BoxGeometry(b.x1 - b.x0, 10, .4), (b.x0 + b.x1) / 2, b.y, fond + .25, ruban, b.i); for (let k = 0; k < b.n; k++) met(new T.BoxGeometry(5, 5, 1.6), b.x0 + (k + .5) * (b.x1 - b.x0) / b.n, b.y, fond + 1.2, puce, b.i); }
-          const c = n.carte; if (c) { const [e, f] = c.d, bo = (u, v, l, w, h, z, m) => met(new T.BoxGeometry(Math.abs(e) * l + Math.abs(f) * w, Math.abs(f) * l + Math.abs(e) * w, h), c.x + u * e - v * f, c.y + u * f + v * e, fond + z, m, c.i); if (c.clip) { bo(11.5, 0, 22.5, 18, 1.2, 3.3, carteM); bo(20.6, 0, 7.4, 9, 3.2, 5.5, metal); bo(9, 0, 5, 5, .9, 4.3, puce2); } else { bo(0, 0, s.visL + 5, s.visl + 5, 1.6, 6.9, carteM); bo(s.visL / 2 - .5, 0, 6, 8, 3, 9.2, metal); } }
+          const c = n.carte; if (c) { const [e, f] = c.d, bo = (u, v, l, w, h, z, m) => met(new T.BoxGeometry(Math.abs(e) * l + Math.abs(f) * w, Math.abs(f) * l + Math.abs(e) * w, h), c.x + u * e - v * f, c.y + u * f + v * e, fond + z, m, c.i); const L = c.L, z = c.H; bo(L / 2, 0, L, c.W, 1.4, z + .7, carteM); bo(L - 2.2, 0, 7.4, 9, 3.2, z + 3, metal); bo(L * .42, 0, 5, 5, .9, z + 1.85, puce2); }
         }
         if (n.btnXY) { // le bouton, en rouge pour le repérer
           const [x, y, i] = n.btnXY, dos = -n.depth - n.btnSort, tige = s.btnT - s.btnH, pose = (g, z) => { g.translate(x, y, z); const m = new T.Mesh(g, rouge); m.userData = { kind: 'lid', i }; grp.add(m); items.push(m); };

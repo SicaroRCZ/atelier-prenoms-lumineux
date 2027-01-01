@@ -50,7 +50,8 @@ Les créations, les tarifs et les logos restent dans le navigateur. Rien n'est e
 
 Design : police Mona Sans (`fonts/ui/mona.woff2`), bleu nuit `#13203f` et lumière `#ffe2a8`. Dans la boutique, l'interrupteur de l'aperçu change `data-theme` : `dark` allumée, `light` éteinte. Le sol de l'aperçu 3D suit la variable `--sol`.
 
-## Couvercle vissé et porteur (prénoms)
+## Couvercle vissé et porteur
 
-- `vis: 'support'` : berceau de l'ESP32-C3 Super Mini (22 × 12) ou quatre plots vissés, sur la face intérieure du couvercle. `fixe` : plots de vis 3 × 12 mm dans le corps. `guides` : nervures pour le ruban, longueurs calées sur 60 LED/m.
-- Les logos gardent l'ancien montage (`LOGO` dans `catalogue.js`).
+- `vis: 'support'` : support sans vis pour l'ESP32, sur la face intérieure du couvercle. `carteL` × `carteW` : taille de la carte. `carteH` : air sous la carte, 9 mm par défaut pour laisser la place aux broches. Le moteur cherche d'abord une carte verticale, prise vers le bas, au-dessus du trou du câble.
+- `ruban` : 0 auto, 1 ou 2 bandeaux LED. Chacun est d'un seul tenant, le plus long possible, et sa longueur tombe sur un trait de découpe (60 LED/m). `guides` : nervures pour les coller droit.
+- `fixe` : plots de vis 3 × 12 mm dans le corps. Prénoms et logos ont le même montage.
