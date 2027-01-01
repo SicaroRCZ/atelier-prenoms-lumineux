@@ -597,9 +597,11 @@ const Enseigne = (() => {
     const paths = []; let litCut = 0, prev = bO[0];
     for (let i = 1; i < n; i++) { const lo = Math.max(prev + 25, bO[2] - (n - i) * lim + 2), hi = Math.min(prev + lim - 2, bO[2] - 25), p = seam(O, lit, bO, lo, Math.max(hi, lo + 2)).map(([x, y]) => [x + nudge, y + nudge * .31]); paths.push(p); prev = Math.min(...p.map(q => q[0])); litCut += litLength(p, lit); }
     // trou du câble (le plus bas, près du centre) et aérations
-    const holes = []; let cable = null, cost = 1e9;
+    const holes = []; let cable = null;
     let dc = o.cable; while (dc > 4 && !offset(S2, -(dc / 2 + 1.5)).length) dc -= 1; // une petite enseigne reçoit un trou plus petit
-    for (const p of offset(S2, -(dc / 2 + 1.5))) p.forEach((q, i) => { const e = p[(i + 1) % p.length], m = Math.max(1, Math.ceil(Math.hypot(e.X - q.X, e.Y - q.Y) / S)); for (let j = 0; j < m; j++) { const x = (q.X + (e.X - q.X) * j / m) / S, y = (q.Y + (e.Y - q.Y) * j / m) / S, c = y + .15 * Math.abs(x - cx); if (c < cost) { cost = c; cable = [x, y, dc / 2]; } } });
+    { // trou du câble : toujours au centre, le plus bas possible
+      const z = offset(S2, -(dc / 2 + 1.5)); for (let e = 0; z.length && !cable && e < width; e++) for (const x of e ? [cx + e, cx - e] : [cx + .003]) { const l = colonne(z, x); if (l.length) { cable = [x, Math.min(...l) + .05, dc / 2]; break; } }
+    }
     if (cable) holes.push(cable);
     // fixation de l'ESP32 : quatre trous, dans le socle (à travers la paroi du bas) ou dans le couvercle
     let vis = null, visNon = ''; const vL = +o.visL, vl = +o.visl, vr = +o.visd / 2, vR = vr * 2;
@@ -628,30 +630,34 @@ const Enseigne = (() => {
     if (o.vis === 'support' || o.guides) {
       const q = bounds(S2), haut = q[3] - q[1], voie = grille(offset(S2, -.8)), nb = o.guides ? +o.ruban || (haut > 78 ? 2 : 1) : 0, ys = [];
       // 1 ou 2 rubans d'un seul tenant : pour chaque hauteur, la plus longue ligne droite d'un bout à l'autre
-      if (nb) for (let y = q[1] + DR; y <= q[3] - DR; y++) { let a = null, m = null; for (let x = Math.floor(q[0]) - 1; x <= q[2] + 2; x++) { const v = voie(x - .5, y - DR, x + .5, y + DR); if (v && a === null) a = x - .5; if (!v && a !== null) { if (!m || x - .5 - a > m[1] - m[0]) m = [a, x - .5]; a = null; } } const n = m ? Math.floor((m[1] - m[0] - .4) / T) : 0; if (n > 1) ys.push({ x0: (m[0] + m[1] - n * T) / 2, x1: (m[0] + m[1] + n * T) / 2, y, n }); }
-      const nm = Math.max(0, ...ys.map(b => b.n)), lb = bounds(lit), my = (lb[1] + lb[3]) / 2, choix = [];
-      if (nb === 2) { const t1 = q[1] + haut * .29, t2 = q[1] + haut * .71, e = 16; for (const u of ys) for (const v of ys) if (v.y - u.y >= e) choix.push({ l: [u, v], c: (2 * nm - u.n - v.n) * 30 + (Math.abs(u.y - t1) + Math.abs(v.y - t2)) * .9 }); if (!+o.ruban && Math.min(...choix.reduce((m, k) => k.c < m.c ? k : m, { c: 1e9, l: [{ n: 0 }] }).l.map(b => b.n)) < nm * .8) choix.length = 0; }
-      if (!choix.length) for (const u of ys) choix.push({ l: [u], c: (nm - u.n) * 40 + Math.abs(u.y - my) * .6 });
+      if (nb) for (let y = q[1] + DR; y <= q[3] - DR; y++) { let a = null, m = null; for (let x = Math.floor(q[0]) - 1; x <= q[2] + 2; x++) { const v = voie(x - .5, y - DR, x + .5, y + DR); if (v && a === null) a = x - .5; if (!v && a !== null) { if (!m || x - .5 - a > m[1] - m[0]) m = [a, x - .5]; a = null; } } const n = m ? Math.floor((m[1] - m[0] - .4) / T) : 0; if (n > 1) ys.push({ m, y, n }); }
+      const pose = (m, y, n) => ({ x0: (m[0] + m[1] - n * T) / 2, x1: (m[0] + m[1] + n * T) / 2, y, n }), libre = l => !cable || Math.abs(cable[1] - l.y) > DR + cable[2] + .8 || cable[0] + cable[2] < l.x0 - 1 || cable[0] - cable[2] > l.x1 + 1;
+      const nm = Math.max(0, ...ys.map(b => b.n)), lb = bounds(lit), my = (lb[1] + lb[3]) / 2; let choix = [];
+      // deux bandeaux : même longueur, alignés, de part et d'autre du milieu
+      if (nb === 2) { const e = Math.max(16, haut * .26); for (const u of ys) for (const v of ys) if (v.y - u.y >= 15) { const m = [Math.max(u.m[0], v.m[0]), Math.min(u.m[1], v.m[1])], n = Math.floor((m[1] - m[0] - .4) / T); if (n < 2) continue; const l = [pose(m, u.y, n), pose(m, v.y, n)]; if (l.every(libre)) choix.push({ l, c: Math.max(0, .93 - n / nm) * 500 + (nm - n) * 2 + Math.abs((u.y + v.y) / 2 - my) * 3 + Math.abs(v.y - u.y - e) * .9 }); } if (choix.reduce((m, k) => k.c < m.c ? k : m, { c: 1e9, l: [{ n: 0 }] }).l[0].n < nm * (+o.ruban ? .6 : .7)) choix = []; }
+      // un seul : d'un bout à l'autre, sur la ligne la plus proche du milieu
+      if (!choix.length) { for (const u of ys) { const l = pose(u.m, u.y, u.n); if (libre(l)) choix.push({ l: [l], c: Math.max(0, .93 - u.n / nm) * 400 + Math.abs(u.y - my) * 3 + (nm - u.n) * 2 }); } }
       if (!choix.length) choix.push({ l: [], c: 0 }); choix.sort((a, b) => a.c - b.c);
-      const trou = offset(S2, -(dc / 2 + 1.5)), bas = x => { const l = colonne(trou, x); return l.length ? Math.min(...l) + .05 : null; }, rc = dc / 2, places = [];
+      const rc = dc / 2, places = [];
       if (o.vis === 'support' && CP >= 2) {
         const U0 = -2.8, U1 = CL + 3.1, V0 = CW + 2.3, ok = grille(offset(S2, -.6)), clair = grille(offset(S2, -.2)), sombre = (x, y) => rowHits(lit, y).filter(h => h < x).length % 2 === 0;
         const boite = (x, y, [c, e], a, b, v) => { const p = x + a * c, r = x + b * c, g = y + a * e, t = y + b * e; return [Math.min(p, r) - v * Math.abs(e), Math.min(g, t) - v * Math.abs(c), Math.max(p, r) + v * Math.abs(e), Math.max(g, t) + v * Math.abs(c)]; };
-        // au-dessus du trou du câble, prise vers le bas de préférence ; fiche droite, puis coudée
+        // au plus près du trou du câble, prise vers lui ; fiche droite, puis coudée
         for (const d of [[0, -1], [1, 0], [-1, 0], [0, 1]]) for (let x = q[0]; x <= q[2]; x += 1.5) for (let y = q[1]; y <= q[3]; y += 1) {
           const b = boite(x, y, d, U0, U1, V0); if (!ok(...b) || n > 1 && paths.some(p => p.some(r => r[0] > b[0] - 4 && r[0] < b[2] + 4))) continue;
           for (const lp of [25, 14, 0]) { const f = boite(x, y, d, U1, U1 + lp, 6.5); if (lp && !clair(...f)) continue;
-            const ex = x + d[0] * (U1 + lp), ey = y + d[1] * (U1 + lp), hx = cable ? ex : null, hy = cable ? bas(ex) : null; if (cable && (hy === null || (hx > b[0] - rc - 1.2 && hx < b[2] + rc + 1.2 && hy > b[1] - rc - 1.2 && hy < b[3] + rc + 1.2))) continue;
-            places.push({ x, y, d, b, f: lp ? f : b, fiche: lp, h: cable ? [hx, hy] : null, c: Math.abs(x - cx) * .12 + (d[1] === -1 ? 0 : d[1] ? 55 : 40) + (lp === 25 ? 0 : lp ? 12 : 34) + (cable ? Math.max(0, ey - hy - 4) * .5 + Math.max(0, hy - ey - 6) * 2 + (hy - q[1]) * 1.1 : 0) }); break; }
+            const [hx, hy] = cable || [cx, q[1]], f1 = (hx - x) * d[0] + (hy - y) * d[1] - U1, usb = Math.hypot(hx - x - d[0] * U1, hy - y - d[1] * U1), bout = Math.hypot(hx - x - d[0] * (U1 + lp), hy - y - d[1] * (U1 + lp));
+            if (cable && hx > b[0] - rc - 1.2 && hx < b[2] + rc + 1.2 && hy > b[1] - rc - 1.2 && hy < b[3] + rc + 1.2) continue;
+            places.push({ x, y, d, b, f: lp ? f : b, fiche: lp, c: usb * .6 + bout * .6 + Math.max(0, lp - f1 - (lp === 25 ? 0 : 8)) * 1.5 + (d[1] === -1 ? 0 : d[1] ? 30 : 8) + (lp === 25 ? 0 : lp ? 12 : 110) }); }
         }
         places.sort((a, b) => a.c - b.c); let s = 1e9, mieux = null;
-        const sur = (b, l, m) => l.x1 > b[0] - m && l.x0 < b[2] + m && l.y + DR > b[1] - m && l.y - DR < b[3] + m, perce2 = (p, l) => p.h && p.h[0] > l.x0 - rc && p.h[0] < l.x1 + rc && Math.abs(p.h[1] - l.y) < DR + rc + .8;
-        for (const sous of [0, 45]) { if (mieux) break; // dernier recours : le ruban passe sous la carte surélevée
-          for (const k of choix) { if (k.c + sous >= s) break; for (const p of places) { if (k.c + p.c + sous >= s) break; if (k.l.some(l => perce2(p, l) || (p.fiche && CP < 4 && sur(p.f, l, 0)))) continue; const dessus = k.l.filter(l => sur(p.b, l, .3)); if (dessus.length && !(sous && CP >= 6 && p.d[1] && dessus.every(l => { const u = (l.y - p.y) * p.d[1]; return u - DR > 1.9 && u + DR < CL - 2.4; }))) continue; let c = k.c + p.c + sous; if (dessus.length) p.sous = true; for (const u of [.15, .5, .85]) for (const v of [-.7, .7]) { const l = U0 + (U1 - U0) * u; if (!sombre(p.x + l * p.d[0] - v * V0 * p.d[1], p.y + l * p.d[1] + v * V0 * p.d[0])) c += .8; } if (c < s) { s = c; mieux = { k, p, sous: !!dessus.length }; } } } }
-        if (mieux) { const { k, p } = mieux; bandes.push(...k.l); vis = { ou: 'support', ...p, sous: mieux.sous }; if (cable) { cable[0] = p.h[0]; cable[1] = p.h[1]; } }
+        const sur = (b, l, m) => l.x1 > b[0] - m && l.x0 < b[2] + m && l.y + DR > b[1] - m && l.y - DR < b[3] + m;
+        for (const [sous, tol] of [[0, 15], [25, 15], [0, 1e9], [25, 1e9]]) { if (mieux && tol > 15) break; // le ruban passe d'abord ; s'il le faut, il passe sous la carte surélevée
+          for (const k of choix) { if (k.c + sous >= s || k.c > choix[0].c + tol) break; for (const p of places) { if (k.c + p.c + sous >= s) break; if (!p.fiche && tol < 1e9 || k.l.some(l => (p.fiche && CP < 4 && sur(p.f, l, 0)))) continue; const dessus = k.l.filter(l => sur(p.b, l, .3)); if (dessus.length && !(sous && CP >= 6 && p.d[1] && dessus.every(l => { const u = (l.y - p.y) * p.d[1]; return u - DR > 1.9 && u + DR < CL - 2.4; }))) continue; let c = k.c + p.c + sous; if (dessus.length) p.sous = true; for (const u of [.15, .5, .85]) for (const v of [-.7, .7]) { const l = U0 + (U1 - U0) * u; if (!sombre(p.x + l * p.d[0] - v * V0 * p.d[1], p.y + l * p.d[1] + v * V0 * p.d[0])) c += .8; } if (c < s) { s = c; mieux = { k, p, sous: !!dessus.length }; } } } }
+        if (mieux) { const { k, p } = mieux; bandes.push(...k.l); vis = { ou: 'support', ...p, sous: mieux.sous }; }
       }
       if (o.vis === 'support' && !vis) visNon = CP < 2 ? 'profondeur' : 'place';
-      if (!bandes.length) { const libre = l => !cable || Math.abs(cable[1] - l.y) > DR + cable[2] + .8 || cable[0] + cable[2] < l.x0 - 1 || cable[0] - cable[2] > l.x1 + 1; bandes.push(...(choix.find(k => k.l.every(libre)) || { l: [] }).l); }
+      if (!bandes.length) bandes.push(...choix[0].l);
       bandes.sort((a, b) => a.y - b.y);
     }
     if (vis?.ou === 'support') { // berceau : murs, appuis et griffes aux deux bouts, côtés ouverts pour les fils et pour l'air
