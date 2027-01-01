@@ -52,6 +52,6 @@ Design : police Mona Sans (`fonts/ui/mona.woff2`), bleu nuit `#13203f` et lumiè
 
 ## Couvercle vissé et porteur
 
-- `vis: 'support'` : support sans vis pour l'ESP32, sur la face intérieure du couvercle. `carteL` × `carteW` : taille de la carte. `carteH` : air sous la carte, 9 mm par défaut pour laisser la place aux broches. Le trou du câble est toujours en bas au centre ; la carte se place au plus près, prise vers lui.
-- `ruban` : 0 auto, 1 ou 2 bandeaux LED. Un seul : au milieu du logo. Deux : même longueur, alignés, de part et d'autre du milieu. Chacun est d'un seul tenant et sa longueur tombe sur un trait de découpe (60 LED/m). `guides` : nervures pour les coller droit.
+- `vis: 'support'` : support sans vis pour l'ESP32, sur la face intérieure du couvercle. `carteL` × `carteW` × `carteE` : taille de la carte. `carteH` : air sous la carte, 5 mm par défaut (9 avec des broches soudées). Maintien sans colle : deux griffes fixes côté antenne, deux clips souples de 0,9 mm côté USB, et une butée derrière chaque clip. Le trou du câble est toujours en bas au centre ; la carte se place au plus près, prise vers lui.
+- `ruban` : 0 auto, 1 ou 2 bandeaux LED. Un seul : au milieu du logo. Deux : même longueur, alignés, de part et d'autre du milieu. Chacun est d'un seul tenant et sa longueur tombe sur un trait de découpe (60 LED/m).
 - `fixe` : plots de vis 3 × 12 mm dans le corps. Prénoms et logos ont le même montage.

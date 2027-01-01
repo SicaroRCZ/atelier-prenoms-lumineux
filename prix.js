@@ -17,7 +17,7 @@ export const DENSITE = 1.24; // PLA, g/cm³
 export function calcul(d, P, hours = 0, qty = 1) {
   const N = v => Number.isFinite(+v) ? Math.max(0, +v) : 0, couches = Math.round(d.w / .2), purge = couches * d.n * .7 * (1 + (d.nt || 0));
   const k = 1 + N(P.pertes) / 100, gNoir = (d.cm3.body * DENSITE + purge / 2) * k, gBlanc = (d.cm3.white * DENSITE + purge / 2) * k;
-  const metres = d.leds ? Math.ceil(d.leds / 6) / 10 : Math.max(.1, Math.ceil(d.area / 25 / 100) / 10), leds = d.leds || Math.round(metres * 60); // ruban posé dans les guides, sinon estimé
+  const metres = d.leds ? Math.ceil(d.leds / 6) / 10 : Math.max(.1, Math.ceil(d.area / 25 / 100) / 10), leds = d.leds || Math.round(metres * 60); // ruban posé, sinon estimé
   // environ 22 g/h en couches fines, plus une minute et demie par changement de couleur
   const auto = (d.cm3.body + d.cm3.white) * DENSITE / 22 + couches * d.n * 1.5 * (1 + (d.nt || 0)) / 60, h = N(hours) || auto;
   const c = {
